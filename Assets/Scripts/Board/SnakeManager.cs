@@ -15,7 +15,7 @@ namespace SnackAndLadder.Board
         [SerializeField] private Sprite[] snakeHeadSprites = new Sprite[5];
         [SerializeField] private Sprite snakeHeadSprite; // Legacy fallback
         [SerializeField] private int bodySegments = 72;
-        [SerializeField] private float targetHeadWorldWidth = 0.82f;
+        [SerializeField] private float targetHeadWorldWidth = 0.72f;
 
         private readonly List<SnakeVisualRig> _rigs = new List<SnakeVisualRig>();
         private float _idleTimer;
@@ -96,7 +96,7 @@ namespace SnackAndLadder.Board
         private void CreateSnakeVisual(int index, BoardLinkData data, Vector3 headPos, Vector3 tailPos, Sprite dotSprite)
         {
             float dist = Vector3.Distance(headPos, tailPos);
-            float waveAmp = Mathf.Clamp(dist * 0.20f, 0.42f, 1.05f);
+            float waveAmp = Mathf.Clamp(dist * 0.16f, 0.32f, 0.72f);
             float direction = (index % 2 == 0) ? 1f : -1f;
 
             Color primary = SnackPalette.SnakePrimaryColors[index % SnackPalette.SnakePrimaryColors.Length];
@@ -106,15 +106,18 @@ namespace SnackAndLadder.Board
             var root = new GameObject($"Snake_{index + 1}_{data.StartSquare}_to_{data.EndSquare}");
             root.transform.SetParent(transform, false);
 
+            // Nudge visual head slightly bottom-right of cell center so top-left square numbers stay 100% legible
+            Vector3 visualHeadPos = headPos + new Vector3(0.07f, -0.06f, 0f);
+
             // Smooth, seamless plump 2.5D vinyl body running all the way from tail (s=segments) to head center (s=0)
             // Tucking s=0..2 directly behind the neck-free head guarantees zero visible gap at any curve angle!
             int segments = Mathf.Max(60, bodySegments);
             for (int s = segments; s >= 0; s--)
             {
                 float t = (float)s / segments;
-                Vector3 pt = BoardGeometry.EvaluateSnakeCurve(headPos, tailPos, t, waveAmp, direction);
-                // Organic smooth taper: plush neck (0.39) -> cute rounded tail tip (0.11)
-                float diameter = Mathf.Lerp(0.39f, 0.11f, Mathf.Pow(t, 1.22f));
+                Vector3 pt = BoardGeometry.EvaluateSnakeCurve(visualHeadPos, tailPos, t, waveAmp, direction);
+                // Organic smooth taper: plush neck (0.35) -> cute rounded tail tip (0.10)
+                float diameter = Mathf.Lerp(0.35f, 0.10f, Mathf.Pow(t, 1.22f));
 
                 // Ground drop shadow
                 CreateCircle(root.transform, $"Sh_{s}", dotSprite, SnackPalette.SoftShadow,
@@ -147,7 +150,7 @@ namespace SnackAndLadder.Board
 
             var headGo = new GameObject("SnakeHead");
             headGo.transform.SetParent(root.transform, false);
-            Vector3 headLocalPos = headPos + new Vector3(0f, 0.05f, -0.18f);
+            Vector3 headLocalPos = visualHeadPos + new Vector3(0f, 0.01f, -0.18f);
             headGo.transform.localPosition = headLocalPos;
             headGo.transform.localRotation = baseRot;
 

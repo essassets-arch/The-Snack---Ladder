@@ -43,19 +43,28 @@ namespace SnackAndLadder.Board
                 Columns = 10
             };
 
-            // Classic initial ladders specified in Section 5
+            // 9 balanced ladders across all 4 quadrants (preserving all 5 classic Section 5 ladders + 4 new ladders)
             data.Ladders.Add(new BoardLinkData(4, 18, LinkType.Ladder, SnackPalette.WoodFrameLight));
+            data.Ladders.Add(new BoardLinkData(9, 31, LinkType.Ladder, SnackPalette.GoldenYellow));
             data.Ladders.Add(new BoardLinkData(21, 42, LinkType.Ladder, SnackPalette.WarmOrange));
+            data.Ladders.Add(new BoardLinkData(25, 57, LinkType.Ladder, SnackPalette.GoldenYellow));
             data.Ladders.Add(new BoardLinkData(38, 59, LinkType.Ladder, SnackPalette.WoodFrameLight));
-            data.Ladders.Add(new BoardLinkData(51, 72, LinkType.Ladder, SnackPalette.GoldenYellow));
-            data.Ladders.Add(new BoardLinkData(71, 91, LinkType.Ladder, SnackPalette.WoodFrameLight));
+            data.Ladders.Add(new BoardLinkData(51, 72, LinkType.Ladder, SnackPalette.WarmOrange));
+            data.Ladders.Add(new BoardLinkData(64, 85, LinkType.Ladder, SnackPalette.WoodFrameLight));
+            data.Ladders.Add(new BoardLinkData(71, 91, LinkType.Ladder, SnackPalette.GoldenYellow));
+            data.Ladders.Add(new BoardLinkData(80, 99, LinkType.Ladder, SnackPalette.WarmOrange));
 
-            // Classic initial snakes specified in Section 5
-            data.Snakes.Add(new BoardLinkData(17, 7, LinkType.Snake, SnackPalette.SnakePrimaryColors[0]));
-            data.Snakes.Add(new BoardLinkData(54, 34, LinkType.Snake, SnackPalette.SnakePrimaryColors[1]));
-            data.Snakes.Add(new BoardLinkData(62, 19, LinkType.Snake, SnackPalette.SnakePrimaryColors[2]));
-            data.Snakes.Add(new BoardLinkData(87, 49, LinkType.Snake, SnackPalette.SnakePrimaryColors[3]));
-            data.Snakes.Add(new BoardLinkData(95, 75, LinkType.Snake, SnackPalette.SnakePrimaryColors[4]));
+            // 9 color-separated snakes across all 4 quadrants (preserving all 5 classic Section 5 snakes + 4 new snakes)
+            // Ordered so no two adjacent snakes on the board share the same head/body color (index % 5)
+            data.Snakes.Add(new BoardLinkData(17, 7, LinkType.Snake, SnackPalette.SnakePrimaryColors[0]));  // Emerald (bottom-center)
+            data.Snakes.Add(new BoardLinkData(54, 34, LinkType.Snake, SnackPalette.SnakePrimaryColors[1])); // Purple (mid-right)
+            data.Snakes.Add(new BoardLinkData(62, 19, LinkType.Snake, SnackPalette.SnakePrimaryColors[2])); // Coral (long left)
+            data.Snakes.Add(new BoardLinkData(87, 49, LinkType.Snake, SnackPalette.SnakePrimaryColors[3])); // Teal (upper-right diagonal)
+            data.Snakes.Add(new BoardLinkData(95, 75, LinkType.Snake, SnackPalette.SnakePrimaryColors[4])); // Orange (top-center)
+            data.Snakes.Add(new BoardLinkData(98, 78, LinkType.Snake, SnackPalette.SnakePrimaryColors[0])); // Emerald (top-left near finish)
+            data.Snakes.Add(new BoardLinkData(93, 73, LinkType.Snake, SnackPalette.SnakePrimaryColors[1])); // Purple (top-right)
+            data.Snakes.Add(new BoardLinkData(33, 14, LinkType.Snake, SnackPalette.SnakePrimaryColors[2])); // Coral (bottom-right)
+            data.Snakes.Add(new BoardLinkData(46, 26, LinkType.Snake, SnackPalette.SnakePrimaryColors[3])); // Teal (lower-center)
 
             return data;
         }

@@ -27,10 +27,18 @@ MonoBehaviour:
     EndSquare: 18
     Type: 1
     TintColor: {r: 0.77254903, g: 0.48235294, b: 0.2627451, a: 1}
+  - StartSquare: 9
+    EndSquare: 31
+    Type: 1
+    TintColor: {r: 1, g: 0.74509805, b: 0.18039216, a: 1}
   - StartSquare: 21
     EndSquare: 42
     Type: 1
     TintColor: {r: 1, g: 0.5411765, b: 0.16862746, a: 1}
+  - StartSquare: 25
+    EndSquare: 57
+    Type: 1
+    TintColor: {r: 1, g: 0.74509805, b: 0.18039216, a: 1}
   - StartSquare: 38
     EndSquare: 59
     Type: 1
@@ -38,11 +46,19 @@ MonoBehaviour:
   - StartSquare: 51
     EndSquare: 72
     Type: 1
-    TintColor: {r: 1, g: 0.74509805, b: 0.18039216, a: 1}
+    TintColor: {r: 1, g: 0.5411765, b: 0.16862746, a: 1}
+  - StartSquare: 64
+    EndSquare: 85
+    Type: 1
+    TintColor: {r: 0.77254903, g: 0.48235294, b: 0.2627451, a: 1}
   - StartSquare: 71
     EndSquare: 91
     Type: 1
-    TintColor: {r: 0.77254903, g: 0.48235294, b: 0.2627451, a: 1}
+    TintColor: {r: 1, g: 0.74509805, b: 0.18039216, a: 1}
+  - StartSquare: 80
+    EndSquare: 99
+    Type: 1
+    TintColor: {r: 1, g: 0.5411765, b: 0.16862746, a: 1}
   Snakes:
   - StartSquare: 17
     EndSquare: 7
@@ -64,3 +80,19 @@ MonoBehaviour:
     EndSquare: 75
     Type: 2
     TintColor: {r: 0.95686275, g: 0.58431375, b: 0.16862746, a: 1}
+  - StartSquare: 98
+    EndSquare: 78
+    Type: 2
+    TintColor: {r: 0.30980393, g: 0.69411767, b: 0.28235295, a: 1}
+  - StartSquare: 93
+    EndSquare: 73
+    Type: 2
+    TintColor: {r: 0.6666667, g: 0.4, b: 0.81960785, a: 1}
+  - StartSquare: 33
+    EndSquare: 14
+    Type: 2
+    TintColor: {r: 0.92156863, g: 0.42745098, b: 0.36862746, a: 1}
+  - StartSquare: 46
+    EndSquare: 26
+    Type: 2
+    TintColor: {r: 0.25490198, g: 0.7490196, b: 0.6627451, a: 1}

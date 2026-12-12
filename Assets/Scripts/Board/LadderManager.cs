@@ -51,7 +51,7 @@ namespace SnackAndLadder.Board
             if (ladderSprite != null)
             {
                 Vector2 spriteSize = ladderSprite.bounds.size;
-                float ladderWidth = 0.62f;
+                float ladderWidth = 0.56f;
                 float sx = ladderWidth / Mathf.Max(0.01f, spriteSize.x);
                 float sy = (length + 0.18f) / Mathf.Max(0.01f, spriteSize.y);
 

@@ -33,20 +33,44 @@ namespace SnackAndLadder.Tests.EditMode
         {
             BoardConfigData cfg = BoardConfigData.CreateClassicDefault();
             Assert.IsTrue(GameRules.ValidateBoardConfig(cfg, out string err), err);
-            Assert.AreEqual(5, cfg.Ladders.Count);
-            Assert.AreEqual(5, cfg.Snakes.Count);
+            Assert.AreEqual(9, cfg.Ladders.Count);
+            Assert.AreEqual(9, cfg.Snakes.Count);
 
+            // All 5 original Section 5 ladders + 4 balanced new ladders
             AssertLink(cfg, 4, 18);
+            AssertLink(cfg, 9, 31);
             AssertLink(cfg, 21, 42);
+            AssertLink(cfg, 25, 57);
             AssertLink(cfg, 38, 59);
             AssertLink(cfg, 51, 72);
+            AssertLink(cfg, 64, 85);
             AssertLink(cfg, 71, 91);
+            AssertLink(cfg, 80, 99);
 
+            // All 5 original Section 5 snakes + 4 balanced new snakes
             AssertLink(cfg, 17, 7);
+            AssertLink(cfg, 33, 14);
+            AssertLink(cfg, 46, 26);
             AssertLink(cfg, 54, 34);
             AssertLink(cfg, 62, 19);
             AssertLink(cfg, 87, 49);
+            AssertLink(cfg, 93, 73);
             AssertLink(cfg, 95, 75);
+            AssertLink(cfg, 98, 78);
+
+            // Ensure all 36 start & end endpoints across all 18 links are strictly distinct
+            var allEndpoints = new HashSet<int>();
+            foreach (var l in cfg.Ladders)
+            {
+                Assert.IsTrue(allEndpoints.Add(l.StartSquare), $"Duplicate endpoint {l.StartSquare}");
+                Assert.IsTrue(allEndpoints.Add(l.EndSquare), $"Duplicate endpoint {l.EndSquare}");
+            }
+            foreach (var s in cfg.Snakes)
+            {
+                Assert.IsTrue(allEndpoints.Add(s.StartSquare), $"Duplicate endpoint {s.StartSquare}");
+                Assert.IsTrue(allEndpoints.Add(s.EndSquare), $"Duplicate endpoint {s.EndSquare}");
+            }
+            Assert.AreEqual(36, allEndpoints.Count);
         }
 
         [Test]
