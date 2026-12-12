@@ -39,23 +39,23 @@ namespace SnackAndLadder.Core
         public static readonly Color SoftShadow = new Color(0.22f, 0.11f, 0.04f, 0.28f);
         public static readonly Color PureWhite = Color.white;
 
-        // Distinct playful cartoon snake palettes (5 snakes on the classic board)
+        // Distinct playful cartoon snake palettes (5 snakes matched seamlessly to SnakeHead_*.png pigments)
         public static readonly Color[] SnakePrimaryColors =
         {
-            Hex("#2ECC71"), // Emerald friendly snake
-            Hex("#9B59B6"), // Berry lavender snake
-            Hex("#FF6B6B"), // Coral strawberry snake
-            Hex("#1ABC9C"), // Mint-teal snake
-            Hex("#FF9F43"), // Tangerine candy snake
+            Hex("#4FB148"), // Emerald friendly snake
+            Hex("#AA66D1"), // Berry lavender snake
+            Hex("#EB6D5E"), // Coral strawberry snake
+            Hex("#41BFA9"), // Mint-teal snake
+            Hex("#F4952B"), // Tangerine candy snake
         };
 
         public static readonly Color[] SnakeBellyColors =
         {
-            Hex("#A8F0C6"),
+            Hex("#C9E572"),
             Hex("#DFB8F2"),
-            Hex("#FFB8B8"),
-            Hex("#A3EDE0"),
-            Hex("#FFD5A6"),
+            Hex("#F4C09F"),
+            Hex("#A8E8DB"),
+            Hex("#F7D188"),
         };
 
         public static Color Hex(string hex)

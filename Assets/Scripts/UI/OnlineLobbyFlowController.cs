@@ -9,11 +9,10 @@ using SnackAndLadder.Saving;
 namespace SnackAndLadder.UI
 {
     /// <summary>
-    /// Controls Screens 8, 9, and 10 inside Lobby.unity (Portrait):
+    /// Controls Screens 8, 9, and 10 inside Lobby.unity with responsive Portrait + Landscape 2.5D tabletop wood plaques:
     /// 8. Online Room Creation (2-4 players, Private/Public)
     /// 9. Join Room (Room Code input + Quick Random Matchmaking + Reconnect)
     /// 10. Waiting Lobby (Live Room Code, Copy/Share Invite, Connected Players Roster, Host Start Match)
-    /// Connects to any IOnlineSessionService implementation (MultiplayerManager in Phase 6).
     /// </summary>
     public sealed class OnlineLobbyFlowController : MonoBehaviour
     {
@@ -24,9 +23,16 @@ namespace SnackAndLadder.UI
 
         private int _maxPlayers = 4;
         private bool _isPrivate = true;
+        private bool _showingCreate = true;
+        private bool _showingWaiting;
+        private bool _lastBuiltLandscape;
+        private bool _hasBuiltOnce;
+        private string _lastStatusText = "Ready";
+
         private TextMeshProUGUI _createMaxPlayersLabel;
         private TextMeshProUGUI _createPrivacyLabel;
         private TextMeshProUGUI _statusBanner;
+        private readonly UnityEngine.UI.Image[] _maxPlayerGlows = new UnityEngine.UI.Image[3];
 
         private TMP_InputField _roomCodeInput;
         private TextMeshProUGUI _waitingCodeText;
@@ -41,25 +47,45 @@ namespace SnackAndLadder.UI
             OrientationManager.Instance?.SetPortraitMode();
 
             FindSessionService();
-            BuildUI();
+            BuildUI(IsLandscapeNow());
             ShowJoinOrCreateScreen(showCreate: true);
 
             if (_sessionService != null)
             {
                 _sessionService.OnRoomUpdated += HandleRoomUpdated;
                 _sessionService.OnOnlineError += HandleOnlineError;
-                SetStatus("Connecting to Unity Gaming Services...");
+                SetStatus("Connecting to online match service...");
                 string nick = GetPlayerName();
                 OnlineOperationResult auth = await _sessionService.EnsureSignedInAsync(nick);
                 SetStatus(auth.Success
                     ? $"Online ready as {nick}"
-                    : $"Offline / UGS notice: {auth.ErrorMessage}");
+                    : $"Offline notice: {auth.ErrorMessage}");
             }
             else
             {
                 SetStatus("Online session service initializing...");
             }
         }
+
+        private void Update()
+        {
+            bool landscape = IsLandscapeNow();
+            if (_hasBuiltOnce && landscape != _lastBuiltLandscape)
+            {
+                BuildUI(landscape);
+                SetStatus(_lastStatusText);
+                if (_showingWaiting && _sessionService != null && _sessionService.CurrentRoom != null)
+                {
+                    ShowWaitingLobby(_sessionService.CurrentRoom);
+                }
+                else
+                {
+                    ShowJoinOrCreateScreen(_showingCreate);
+                }
+            }
+        }
+
+        private static bool IsLandscapeNow() => Screen.width > Screen.height;
 
         private void OnDestroy()
         {
@@ -83,8 +109,11 @@ namespace SnackAndLadder.UI
             }
         }
 
-        private void BuildUI()
+        private void BuildUI(bool landscape)
         {
+            _lastBuiltLandscape = landscape;
+            _hasBuiltOnce = true;
+
             Transform safeRoot = transform.Find("SafeAreaRoot");
             if (safeRoot == null)
             {
@@ -96,78 +125,101 @@ namespace SnackAndLadder.UI
 
             for (int i = safeRoot.childCount - 1; i >= 0; i--) Destroy(safeRoot.GetChild(i).gameObject);
 
-            // Top Header
-            var bar = SnackUiFactory.CreatePanel(safeRoot, "HeaderBar", new Color(0.39f, 0.21f, 0.09f, 0.90f));
-            SetAnchored(bar, new Vector2(0.05f, 0.90f), new Vector2(0.95f, 0.975f));
+            float sideMargin = landscape ? 0.16f : 0.05f;
 
-            var backBtn = SnackUiFactory.CreateCartoonButton(bar, "BackBtn", "< MENU", SnackPalette.CreamLight, SnackPalette.CreamWarm, SnackPalette.InkBrown, 24f);
-            SetAnchored(backBtn.GetComponent<RectTransform>(), new Vector2(0.03f, 0.14f), new Vector2(0.28f, 0.86f));
+            // Top Wood Header
+            var barPlaque = SnackUiFactory.CreateWoodPlaque(safeRoot, "HeaderBar", new Color(0.45f, 0.24f, 0.11f, 0.96f), 5f, darkWoodFrame: true);
+            SetAnchored(barPlaque.root, new Vector2(0.04f, 0.895f), new Vector2(0.96f, 0.975f));
+            SnackUiFactory.AddGlossStrip(barPlaque.face, 0.12f);
+
+            var backBtn = SnackUiFactory.CreateCartoonButton(barPlaque.face, "BackBtn", "< MENU",
+                SnackPalette.CreamLight, SnackPalette.CreamWarm, SnackPalette.InkBrown, 22f);
+            SetAnchored(backBtn.GetComponent<RectTransform>(),
+                new Vector2(0.015f, 0.13f),
+                new Vector2(landscape ? 0.17f : 0.28f, 0.87f));
             backBtn.onClick.AddListener(HandleBackToMenu);
 
-            var title = SnackUiFactory.CreateText(bar, "HeaderTitle", "ONLINE MULTIPLAYER", 34f, SnackPalette.CreamLight);
-            SetAnchored(title.rectTransform, new Vector2(0.30f, 0.10f), new Vector2(0.96f, 0.90f));
+            var title = SnackUiFactory.CreateText(barPlaque.face, "HeaderTitle", "ONLINE MULTIPLAYER", 32f, SnackPalette.GoldenYellow);
+            SetAnchored(title.rectTransform,
+                new Vector2(landscape ? 0.20f : 0.30f, 0.08f),
+                new Vector2(landscape ? 0.80f : 0.96f, 0.92f));
 
             // Segmented Tab Switcher (Create Room vs Join Room)
             var tabRow = new GameObject("TabRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             tabRow.transform.SetParent(safeRoot, false);
-            SetAnchored(tabRow.GetComponent<RectTransform>(), new Vector2(0.06f, 0.82f), new Vector2(0.94f, 0.885f));
+            SetAnchored(tabRow.GetComponent<RectTransform>(), new Vector2(sideMargin, 0.815f), new Vector2(1f - sideMargin, 0.880f));
             var thlg = tabRow.GetComponent<HorizontalLayoutGroup>();
             thlg.spacing = 16f;
             thlg.childControlWidth = true;
             thlg.childControlHeight = true;
 
-            var createTabBtn = SnackUiFactory.CreateCartoonButton(tabRow.transform, "TabCreate", "CREATE ROOM", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 26f);
+            var createTabBtn = SnackUiFactory.CreateCartoonButton(tabRow.transform, "TabCreate", "CREATE ROOM",
+                SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 24f);
             createTabBtn.onClick.AddListener(() => ShowJoinOrCreateScreen(showCreate: true));
 
-            var joinTabBtn = SnackUiFactory.CreateCartoonButton(tabRow.transform, "TabJoin", "JOIN / QUICK MATCH", SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 26f);
+            var joinTabBtn = SnackUiFactory.CreateCartoonButton(tabRow.transform, "TabJoin", "JOIN / QUICK MATCH",
+                SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 24f);
             joinTabBtn.onClick.AddListener(() => ShowJoinOrCreateScreen(showCreate: false));
 
-            // Live Status Bar
-            var statusPill = SnackUiFactory.CreatePanel(safeRoot, "StatusPill", new Color(0.23f, 0.12f, 0.05f, 0.85f));
-            SetAnchored(statusPill, new Vector2(0.06f, 0.03f), new Vector2(0.94f, 0.09f));
-            _statusBanner = SnackUiFactory.CreateText(statusPill, "StatusText", "Ready", 24f, SnackPalette.CreamLight);
+            // Live Status Pill
+            var statusPill = SnackUiFactory.CreatePill(safeRoot, "StatusPill", new Color(0.24f, 0.12f, 0.05f, 0.90f));
+            SetAnchored(statusPill, new Vector2(sideMargin, 0.025f), new Vector2(1f - sideMargin, 0.085f));
+            _statusBanner = SnackUiFactory.CreateText(statusPill, "StatusText", _lastStatusText, 22f, SnackPalette.CreamLight);
             SnackUiFactory.StretchFull(_statusBanner.rectTransform, 10f);
 
-            BuildCreateRoomPanel(safeRoot);
-            BuildJoinRoomPanel(safeRoot);
-            BuildWaitingLobbyPanel(safeRoot);
+            BuildCreateRoomPanel(safeRoot, sideMargin);
+            BuildJoinRoomPanel(safeRoot, sideMargin);
+            BuildWaitingLobbyPanel(safeRoot, sideMargin);
         }
 
         // Screen 8: Online Room Creation
-        private void BuildCreateRoomPanel(Transform parent)
+        private void BuildCreateRoomPanel(Transform parent, float sideMargin)
         {
-            _createPanel = SnackUiFactory.CreatePanel(parent, "Panel_CreateRoom", new Color(1f, 0.97f, 0.90f, 0.96f)).gameObject;
-            SetAnchored(_createPanel.GetComponent<RectTransform>(), new Vector2(0.06f, 0.12f), new Vector2(0.94f, 0.79f));
+            var plaque = SnackUiFactory.CreateWoodPlaque(parent, "Panel_CreateRoom", SnackPalette.CreamLight, 10f);
+            _createPanel = plaque.root.gameObject;
+            SetAnchored(plaque.root, new Vector2(sideMargin, 0.11f), new Vector2(1f - sideMargin, 0.795f));
+            RectTransform face = plaque.face;
 
-            var heading = SnackUiFactory.CreateText(_createPanel.transform, "Heading", "HOST A NEW ROOM", 38f, SnackPalette.InkBrown);
-            SetAnchored(heading.rectTransform, new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.94f));
+            var ribbon = SnackUiFactory.CreateHeaderRibbon(face, "HeadingRibbon", "HOST A NEW ROOM",
+                SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 30f);
+            SetAnchored(ribbon, new Vector2(0.10f, 0.83f), new Vector2(0.90f, 0.95f));
 
-            _createMaxPlayersLabel = SnackUiFactory.CreateText(_createPanel.transform, "MaxPLbl", "MAX PLAYERS: 4", 30f, SnackPalette.InkBrown);
-            SetAnchored(_createMaxPlayersLabel.rectTransform, new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.77f));
+            _createMaxPlayersLabel = SnackUiFactory.CreateText(face, "MaxPLbl", $"MAX PLAYERS: {_maxPlayers}", 26f, SnackPalette.InkBrown);
+            SetAnchored(_createMaxPlayersLabel.rectTransform, new Vector2(0.08f, 0.69f), new Vector2(0.92f, 0.78f));
 
             var pRow = new GameObject("PlayerCountBtns", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            pRow.transform.SetParent(_createPanel.transform, false);
-            SetAnchored(pRow.GetComponent<RectTransform>(), new Vector2(0.10f, 0.56f), new Vector2(0.90f, 0.66f));
+            pRow.transform.SetParent(face, false);
+            SetAnchored(pRow.GetComponent<RectTransform>(), new Vector2(0.08f, 0.56f), new Vector2(0.92f, 0.67f));
             var hlg = pRow.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 18f;
+            hlg.spacing = 14f;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
             for (int c = 2; c <= 4; c++)
             {
                 int count = c;
-                var btn = SnackUiFactory.CreateCartoonButton(pRow.transform, $"OnlineMax_{c}", $"{c} Players", SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 28f);
+                var btn = SnackUiFactory.CreateCartoonButton(pRow.transform, $"OnlineMax_{c}", $"{c} Players",
+                    SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 24f);
+                var glow = SnackUiFactory.CreatePanel(btn.transform, "SelGlow", SnackPalette.InkBrown);
+                SnackUiFactory.StretchFull(glow, -4f);
+                glow.SetAsFirstSibling();
+                _maxPlayerGlows[c - 2] = glow.GetComponent<UnityEngine.UI.Image>();
                 btn.onClick.AddListener(() =>
                 {
                     _maxPlayers = count;
                     if (_createMaxPlayersLabel != null) _createMaxPlayersLabel.text = $"MAX PLAYERS: {_maxPlayers}";
+                    RefreshMaxPlayerGlows();
                 });
             }
+            RefreshMaxPlayerGlows();
 
-            _createPrivacyLabel = SnackUiFactory.CreateText(_createPanel.transform, "PrivacyLbl", "VISIBILITY: PRIVATE (CODE ONLY)", 28f, SnackPalette.InkBrown);
-            SetAnchored(_createPrivacyLabel.rectTransform, new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.50f));
+            _createPrivacyLabel = SnackUiFactory.CreateText(face, "PrivacyLbl",
+                _isPrivate ? "VISIBILITY: PRIVATE (CODE ONLY)" : "VISIBILITY: PUBLIC (MATCHMAKING)",
+                24f, SnackPalette.InkBrown);
+            SetAnchored(_createPrivacyLabel.rectTransform, new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.51f));
 
-            var togglePriv = SnackUiFactory.CreateCartoonButton(_createPanel.transform, "TogglePrivacy", "SWITCH PUBLIC / PRIVATE", SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 28f);
-            SetAnchored(togglePriv.GetComponent<RectTransform>(), new Vector2(0.14f, 0.30f), new Vector2(0.86f, 0.40f));
+            var togglePriv = SnackUiFactory.CreateCartoonButton(face, "TogglePrivacy", "SWITCH PUBLIC / PRIVATE",
+                SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 24f);
+            SetAnchored(togglePriv.GetComponent<RectTransform>(), new Vector2(0.12f, 0.29f), new Vector2(0.88f, 0.40f));
             togglePriv.onClick.AddListener(() =>
             {
                 _isPrivate = !_isPrivate;
@@ -177,65 +229,89 @@ namespace SnackAndLadder.UI
                 }
             });
 
-            var createBtn = SnackUiFactory.CreateCartoonButton(_createPanel.transform, "CreateRoomBtn", "CREATE ROOM", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 40f);
-            SetAnchored(createBtn.GetComponent<RectTransform>(), new Vector2(0.10f, 0.08f), new Vector2(0.90f, 0.22f));
+            var createBtn = SnackUiFactory.CreateCartoonButton(face, "CreateRoomBtn", "CREATE ROOM",
+                SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 34f);
+            SetAnchored(createBtn.GetComponent<RectTransform>(), new Vector2(0.10f, 0.07f), new Vector2(0.90f, 0.22f));
             createBtn.onClick.AddListener(HandleCreateRoomClicked);
         }
 
-        // Screen 9: Join Room & Random Matchmaking
-        private void BuildJoinRoomPanel(Transform parent)
+        private void RefreshMaxPlayerGlows()
         {
-            _joinPanel = SnackUiFactory.CreatePanel(parent, "Panel_JoinRoom", new Color(1f, 0.97f, 0.90f, 0.96f)).gameObject;
-            SetAnchored(_joinPanel.GetComponent<RectTransform>(), new Vector2(0.06f, 0.12f), new Vector2(0.94f, 0.79f));
+            for (int i = 0; i < _maxPlayerGlows.Length; i++)
+            {
+                if (_maxPlayerGlows[i] != null) _maxPlayerGlows[i].enabled = (_maxPlayers == i + 2);
+            }
+        }
 
-            var heading = SnackUiFactory.CreateText(_joinPanel.transform, "JoinHeading", "JOIN WITH ROOM CODE", 36f, SnackPalette.InkBrown);
-            SetAnchored(heading.rectTransform, new Vector2(0.08f, 0.82f), new Vector2(0.92f, 0.92f));
+        // Screen 9: Join Room & Random Matchmaking
+        private void BuildJoinRoomPanel(Transform parent, float sideMargin)
+        {
+            var plaque = SnackUiFactory.CreateWoodPlaque(parent, "Panel_JoinRoom", SnackPalette.CreamLight, 10f);
+            _joinPanel = plaque.root.gameObject;
+            SetAnchored(plaque.root, new Vector2(sideMargin, 0.11f), new Vector2(1f - sideMargin, 0.795f));
+            RectTransform face = plaque.face;
 
-            _roomCodeInput = SnackUiFactory.CreateInputField(_joinPanel.transform, "RoomCodeInput", "Enter 6-letter Room Code", 34f, 10);
-            SetAnchored(_roomCodeInput.GetComponent<RectTransform>(), new Vector2(0.10f, 0.66f), new Vector2(0.90f, 0.78f));
+            var ribbon = SnackUiFactory.CreateHeaderRibbon(face, "JoinHeading", "JOIN WITH ROOM CODE",
+                SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 30f);
+            SetAnchored(ribbon, new Vector2(0.10f, 0.83f), new Vector2(0.90f, 0.95f));
 
-            var joinBtn = SnackUiFactory.CreateCartoonButton(_joinPanel.transform, "JoinCodeBtn", "JOIN ROOM", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 38f);
-            SetAnchored(joinBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.50f), new Vector2(0.88f, 0.62f));
+            _roomCodeInput = SnackUiFactory.CreateInputField(face, "RoomCodeInput", "Enter 6-letter Room Code", 30f, 10);
+            SetAnchored(_roomCodeInput.GetComponent<RectTransform>(), new Vector2(0.10f, 0.65f), new Vector2(0.90f, 0.78f));
+
+            var joinBtn = SnackUiFactory.CreateCartoonButton(face, "JoinCodeBtn", "JOIN ROOM",
+                SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 34f);
+            SetAnchored(joinBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.48f), new Vector2(0.88f, 0.61f));
             joinBtn.onClick.AddListener(HandleJoinByCodeClicked);
 
-            var quickBtn = SnackUiFactory.CreateCartoonButton(_joinPanel.transform, "QuickMatchBtn", "RANDOM QUICK MATCH", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 36f);
-            SetAnchored(quickBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.26f), new Vector2(0.88f, 0.40f));
+            var quickBtn = SnackUiFactory.CreateCartoonButton(face, "QuickMatchBtn", "RANDOM QUICK MATCH",
+                SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 32f);
+            SetAnchored(quickBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.25f), new Vector2(0.88f, 0.40f));
             quickBtn.onClick.AddListener(HandleQuickMatchClicked);
 
-            var reconnectBtn = SnackUiFactory.CreateCartoonButton(_joinPanel.transform, "ReconnectBtn", "RECONNECT LAST MATCH", SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 28f);
-            SetAnchored(reconnectBtn.GetComponent<RectTransform>(), new Vector2(0.18f, 0.08f), new Vector2(0.82f, 0.19f));
+            var reconnectBtn = SnackUiFactory.CreateCartoonButton(face, "ReconnectBtn", "RECONNECT LAST MATCH",
+                SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 24f);
+            SetAnchored(reconnectBtn.GetComponent<RectTransform>(), new Vector2(0.18f, 0.07f), new Vector2(0.82f, 0.19f));
             reconnectBtn.onClick.AddListener(HandleReconnectClicked);
         }
 
         // Screen 10: Waiting Lobby
-        private void BuildWaitingLobbyPanel(Transform parent)
+        private void BuildWaitingLobbyPanel(Transform parent, float sideMargin)
         {
-            _waitingPanel = SnackUiFactory.CreatePanel(parent, "Panel_WaitingLobby", new Color(1f, 0.97f, 0.90f, 0.97f)).gameObject;
-            SetAnchored(_waitingPanel.GetComponent<RectTransform>(), new Vector2(0.06f, 0.12f), new Vector2(0.94f, 0.79f));
+            var plaque = SnackUiFactory.CreateWoodPlaque(parent, "Panel_WaitingLobby", SnackPalette.CreamLight, 10f);
+            _waitingPanel = plaque.root.gameObject;
+            SetAnchored(plaque.root, new Vector2(sideMargin, 0.11f), new Vector2(1f - sideMargin, 0.795f));
+            RectTransform face = plaque.face;
 
-            _waitingCodeText = SnackUiFactory.CreateText(_waitingPanel.transform, "RoomCodeHeader", "ROOM CODE: ------", 42f, SnackPalette.WarmOrangeDark);
-            SetAnchored(_waitingCodeText.rectTransform, new Vector2(0.06f, 0.83f), new Vector2(0.94f, 0.94f));
+            var codeRibbon = SnackUiFactory.CreateHeaderRibbon(face, "RoomCodeHeader", "ROOM CODE: ------",
+                SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 34f);
+            SetAnchored(codeRibbon, new Vector2(0.08f, 0.83f), new Vector2(0.92f, 0.95f));
+            _waitingCodeText = codeRibbon.GetComponentInChildren<TextMeshProUGUI>();
 
-            var inviteBtn = SnackUiFactory.CreateCartoonButton(_waitingPanel.transform, "CopyInviteBtn", "COPY INVITE CODE", SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 30f);
-            SetAnchored(inviteBtn.GetComponent<RectTransform>(), new Vector2(0.16f, 0.71f), new Vector2(0.84f, 0.81f));
+            var inviteBtn = SnackUiFactory.CreateCartoonButton(face, "CopyInviteBtn", "COPY INVITE CODE",
+                SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 26f);
+            SetAnchored(inviteBtn.GetComponent<RectTransform>(), new Vector2(0.16f, 0.70f), new Vector2(0.84f, 0.80f));
             inviteBtn.onClick.AddListener(HandleCopyInviteClicked);
 
-            var rosterCard = SnackUiFactory.CreatePanel(_waitingPanel.transform, "RosterCard", SnackPalette.CreamWarm);
-            SetAnchored(rosterCard, new Vector2(0.07f, 0.27f), new Vector2(0.93f, 0.67f));
-            _waitingRosterText = SnackUiFactory.CreateText(rosterCard, "RosterList", "Waiting for players...", 30f, SnackPalette.InkBrown, TextAlignmentOptions.TopLeft);
-            SnackUiFactory.StretchFull(_waitingRosterText.rectTransform, 24f);
+            var rosterCard = SnackUiFactory.CreatePanel(face, "RosterCard", SnackPalette.CreamWarm);
+            SetAnchored(rosterCard, new Vector2(0.06f, 0.27f), new Vector2(0.94f, 0.67f));
+            _waitingRosterText = SnackUiFactory.CreateText(rosterCard, "RosterList", "Waiting for players...", 26f, SnackPalette.InkBrown, TextAlignmentOptions.TopLeft);
+            SnackUiFactory.StretchFull(_waitingRosterText.rectTransform, 20f);
 
-            _startMatchButton = SnackUiFactory.CreateCartoonButton(_waitingPanel.transform, "StartOnlineMatchBtn", "START ONLINE MATCH", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 36f);
+            _startMatchButton = SnackUiFactory.CreateCartoonButton(face, "StartOnlineMatchBtn", "START ONLINE MATCH",
+                SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 32f);
             SetAnchored(_startMatchButton.GetComponent<RectTransform>(), new Vector2(0.10f, 0.13f), new Vector2(0.90f, 0.24f));
             _startMatchButton.onClick.AddListener(HandleStartOnlineMatchClicked);
 
-            var leaveBtn = SnackUiFactory.CreateCartoonButton(_waitingPanel.transform, "LeaveRoomBtn", "LEAVE ROOM", SnackPalette.CoralRed, SnackPalette.CoralRedDark, Color.white, 28f);
-            SetAnchored(leaveBtn.GetComponent<RectTransform>(), new Vector2(0.22f, 0.03f), new Vector2(0.78f, 0.11f));
+            var leaveBtn = SnackUiFactory.CreateCartoonButton(face, "LeaveRoomBtn", "LEAVE ROOM",
+                SnackPalette.CoralRed, SnackPalette.CoralRedDark, Color.white, 24f);
+            SetAnchored(leaveBtn.GetComponent<RectTransform>(), new Vector2(0.22f, 0.025f), new Vector2(0.78f, 0.11f));
             leaveBtn.onClick.AddListener(HandleLeaveRoomClicked);
         }
 
         private void ShowJoinOrCreateScreen(bool showCreate)
         {
+            _showingCreate = showCreate;
+            _showingWaiting = false;
             if (_createPanel != null) _createPanel.SetActive(showCreate);
             if (_joinPanel != null) _joinPanel.SetActive(!showCreate);
             if (_waitingPanel != null) _waitingPanel.SetActive(false);
@@ -243,6 +319,7 @@ namespace SnackAndLadder.UI
 
         private void ShowWaitingLobby(OnlineRoomSnapshot snapshot)
         {
+            _showingWaiting = true;
             if (_createPanel != null) _createPanel.SetActive(false);
             if (_joinPanel != null) _joinPanel.SetActive(false);
             if (_waitingPanel != null) _waitingPanel.SetActive(true);
@@ -402,6 +479,7 @@ namespace SnackAndLadder.UI
 
         private void SetStatus(string msg)
         {
+            _lastStatusText = msg;
             if (_statusBanner != null) _statusBanner.text = msg;
         }
 

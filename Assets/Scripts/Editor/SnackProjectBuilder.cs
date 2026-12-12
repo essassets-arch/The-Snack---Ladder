@@ -38,6 +38,7 @@ namespace SnackAndLadder.Editor
         {
             EnsureTmpEssentials();
             ConfigureMobilePlayerSettings();
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
             ConfigureAllSpriteImporters();
             GenerateWavAudioBank();
 
@@ -588,7 +589,7 @@ namespace SnackAndLadder.Editor
                 var bgSr = bgGo.AddComponent<SpriteRenderer>();
                 bgSr.sprite = bgSprite;
                 bgSr.sortingOrder = -50;
-                float scale = 28f / Mathf.Max(1f, bgSprite.bounds.size.x);
+                float scale = 34f / Mathf.Max(1f, bgSprite.bounds.size.x);
                 bgGo.transform.localScale = Vector3.one * scale;
             }
 
@@ -604,7 +605,15 @@ namespace SnackAndLadder.Editor
             var snakesGo = new GameObject("SnakeManager");
             snakesGo.transform.SetParent(worldRoot.transform, false);
             var snakeManager = snakesGo.AddComponent<SnakeManager>();
-            snakeManager.SetSnakeHeadSprite(AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Snakes/FriendlySnakeHead.png"));
+            Sprite[] snakeHeads =
+            {
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Snakes/SnakeHead_Emerald.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Snakes/SnakeHead_Purple.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Snakes/SnakeHead_Coral.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Snakes/SnakeHead_Teal.png"),
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Snakes/SnakeHead_Orange.png")
+            };
+            snakeManager.SetSnakeHeadSprites(snakeHeads);
 
             TMP_FontAsset safeFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset")
                 ?? SnackUiFactory.GetSafeFont();

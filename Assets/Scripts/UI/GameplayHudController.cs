@@ -12,9 +12,10 @@ namespace SnackAndLadder.UI
 {
     /// <summary>
     /// Controls Screens 11, 12, and 13 inside Gameplay.unity (Landscape Mobile):
-    /// 11. Gameplay HUD (Left Player Rail, Top Bar Sound/Pause/Status, Center Safe Board Viewport, Right Dice Dock &amp; Instructions)
-    /// 12. Pause Menu Overlay (Resume, Restart, Sound/Music toggles, Main Menu)
-    /// 13. Winner Screen (Celebration banner, winner character, stats, Rematch &amp; Lobby)
+    /// 11. Gameplay HUD (Wood-framed Left Player Rail with compact non-stretched PlayerCards,
+    ///     Top Wood Header Bar, Center Safe Board Viewport, Tactile Right Dice Dock)
+    /// 12. Pause Menu Overlay (Layered Wood Plaque: Resume, Restart, Save &amp; Main Menu)
+    /// 13. Winner Screen Overlay (Golden Celebration Plaque, bouncing mascot, stats, Play Again &amp; Lobby)
     /// Zero board overlap guaranteed via responsive anchors &amp; BoardCameraFitter.
     /// </summary>
     public sealed class GameplayHudController : MonoBehaviour
@@ -41,9 +42,11 @@ namespace SnackAndLadder.UI
         private TextMeshProUGUI _diceValueText;
         private UnityEngine.UI.Button _diceButton;
         private UnityEngine.UI.Image _diceFaceImg;
+        private UnityEngine.UI.Image _diceGlowRing;
         private UnityEngine.UI.Image _tapBadgeImage;
         private TextMeshProUGUI _tapBadgeLabel;
         private Transform _playerListContainer;
+        private bool _canHumanRollNow;
 
         // Pause & Winner Overlays
         private GameObject _pauseOverlay;
@@ -89,6 +92,16 @@ namespace SnackAndLadder.UI
                 float y = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5.5f)) * 22f;
                 _winnerAvatarBounce.anchoredPosition = new Vector2(0f, y);
             }
+
+            if (_diceGlowRing != null)
+            {
+                _diceGlowRing.enabled = _canHumanRollNow;
+                if (_canHumanRollNow)
+                {
+                    float pulse = 0.50f + Mathf.Sin(Time.unscaledTime * 5.0f) * 0.40f;
+                    _diceGlowRing.color = new Color(SnackPalette.GoldenYellow.r, SnackPalette.GoldenYellow.g, SnackPalette.GoldenYellow.b, pulse);
+                }
+            }
         }
 
         public void BuildLandscapeHud()
@@ -108,86 +121,130 @@ namespace SnackAndLadder.UI
             }
             _playerCards.Clear();
 
-            // 1. TOP BAR (Sound toggle, Game Status Banner, Pause button) — Top 11%
-            TopBarRect = SnackUiFactory.CreatePanel(safeRoot, "TopBar", new Color(0.39f, 0.21f, 0.09f, 0.92f));
-            SetAnchored(TopBarRect, new Vector2(0.015f, 0.885f), new Vector2(0.985f, 0.985f));
+            // 1. TOP WOOD HEADER BAR (Sound toggle, Golden Status Pill, Pause button) — Top 10%
+            var topPlaque = SnackUiFactory.CreateWoodPlaque(safeRoot, "TopBar", new Color(0.45f, 0.24f, 0.11f, 0.96f), 5f, darkWoodFrame: true);
+            TopBarRect = topPlaque.root;
+            SetAnchored(TopBarRect, new Vector2(0.015f, 0.888f), new Vector2(0.985f, 0.985f));
+            SnackUiFactory.AddGlossStrip(topPlaque.face, 0.10f);
 
-            var soundBtn = SnackUiFactory.CreateCartoonButton(TopBarRect, "SoundToggleBtn", "SFX: ON", SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 24f);
-            SetAnchored(soundBtn.GetComponent<RectTransform>(), new Vector2(0.01f, 0.14f), new Vector2(0.14f, 0.86f));
+            var soundBtn = SnackUiFactory.CreateCartoonButton(topPlaque.face, "SoundToggleBtn", "SFX: ON", SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 22f);
+            SetAnchored(soundBtn.GetComponent<RectTransform>(), new Vector2(0.010f, 0.13f), new Vector2(0.135f, 0.87f));
             _soundBtnLabel = soundBtn.GetComponentInChildren<TextMeshProUGUI>();
             soundBtn.onClick.AddListener(HandleSoundToggle);
 
-            _topStatusLabel = SnackUiFactory.CreateText(TopBarRect, "GameStatusBanner", "THE SNACK & LADDER — Roll the dice and move!", 30f, SnackPalette.CreamLight);
-            SetAnchored(_topStatusLabel.rectTransform, new Vector2(0.16f, 0.10f), new Vector2(0.84f, 0.90f));
+            var statusPill = SnackUiFactory.CreatePill(topPlaque.face, "StatusPill", new Color(0.28f, 0.14f, 0.06f, 0.78f));
+            SetAnchored(statusPill, new Vector2(0.155f, 0.13f), new Vector2(0.845f, 0.87f));
+            _topStatusLabel = SnackUiFactory.CreateText(statusPill, "GameStatusBanner", "THE SNACK & LADDER — Roll the dice and move!", 28f, SnackPalette.CreamLight);
+            SnackUiFactory.StretchFull(_topStatusLabel.rectTransform, 14f);
 
-            var pauseBtn = SnackUiFactory.CreateCartoonButton(TopBarRect, "PauseBtn", "PAUSE", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 24f);
-            SetAnchored(pauseBtn.GetComponent<RectTransform>(), new Vector2(0.86f, 0.14f), new Vector2(0.99f, 0.86f));
+            var pauseBtn = SnackUiFactory.CreateCartoonButton(topPlaque.face, "PauseBtn", "PAUSE", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 22f);
+            SetAnchored(pauseBtn.GetComponent<RectTransform>(), new Vector2(0.865f, 0.13f), new Vector2(0.990f, 0.87f));
             pauseBtn.onClick.AddListener(HandlePauseClicked);
 
-            // 2. LEFT RAIL (Player character icons, names, current highlight, turn & connection status) — Left 21%
-            LeftRailRect = SnackUiFactory.CreatePanel(safeRoot, "LeftPlayerRail", new Color(0.39f, 0.21f, 0.09f, 0.78f));
-            SetAnchored(LeftRailRect, new Vector2(0.015f, 0.025f), new Vector2(0.225f, 0.865f));
+            // 2. LEFT RAIL (Wood-framed Players Tray with compact non-stretched cards!) — Left 21%
+            var leftPlaque = SnackUiFactory.CreateWoodPlaque(safeRoot, "LeftPlayerRail", new Color(0.42f, 0.23f, 0.11f, 0.86f), 6f, darkWoodFrame: true);
+            LeftRailRect = leftPlaque.root;
+            SetAnchored(LeftRailRect, new Vector2(0.015f, 0.025f), new Vector2(0.225f, 0.870f));
 
-            var playersHeader = SnackUiFactory.CreateText(LeftRailRect, "PlayersHeader", "PLAYERS", 24f, SnackPalette.GoldenYellow);
-            SetAnchored(playersHeader.rectTransform, new Vector2(0.06f, 0.91f), new Vector2(0.94f, 0.98f));
+            var playersRibbon = SnackUiFactory.CreateHeaderRibbon(leftPlaque.face, "PlayersRibbon", "PLAYERS",
+                SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 22f);
+            SetAnchored(playersRibbon, new Vector2(0.08f, 0.905f), new Vector2(0.92f, 0.980f));
 
+            // Compact VerticalLayoutGroup: childForceExpandHeight = FALSE prevents 2P cards from stretching to 400px!
             var listGo = new GameObject("PlayerCardList", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            listGo.transform.SetParent(LeftRailRect, false);
-            SetAnchored(listGo.GetComponent<RectTransform>(), new Vector2(0.05f, 0.03f), new Vector2(0.95f, 0.89f));
+            listGo.transform.SetParent(leftPlaque.face, false);
+            SetAnchored(listGo.GetComponent<RectTransform>(), new Vector2(0.035f, 0.105f), new Vector2(0.965f, 0.888f));
             var vlg = listGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 14f;
+            vlg.spacing = 12f;
+            vlg.padding = new RectOffset(4, 4, 4, 4);
+            vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = true;
+            vlg.childForceExpandHeight = false;
             _playerListContainer = listGo.transform;
 
-            // 3. CENTER SAFE BOARD VIEWPORT (Transparent framing reference for BoardCameraFitter — guarantees ZERO UI overlap!)
+            // Subtle classic goal legend pill pinned cleanly at bottom of left tray
+            var legendPill = SnackUiFactory.CreatePill(leftPlaque.face, "BoardGoalPill", new Color(0.26f, 0.13f, 0.05f, 0.82f));
+            SetAnchored(legendPill, new Vector2(0.06f, 0.020f), new Vector2(0.94f, 0.088f));
+            var legendTxt = SnackUiFactory.CreateText(legendPill, "GoalText", "EXACT 100 TO WIN!", 17f, SnackPalette.GoldenYellow);
+            SnackUiFactory.StretchFull(legendTxt.rectTransform, 6f);
+
+            // 3. CENTER SAFE BOARD VIEWPORT (Transparent framing reference for BoardCameraFitter — ZERO UI overlap!)
             var centerGo = new GameObject("CenterBoardViewport", typeof(RectTransform));
             centerGo.transform.SetParent(safeRoot, false);
             BoardViewportRect = centerGo.GetComponent<RectTransform>();
-            SetAnchored(BoardViewportRect, new Vector2(0.235f, 0.025f), new Vector2(0.765f, 0.865f));
+            SetAnchored(BoardViewportRect, new Vector2(0.235f, 0.025f), new Vector2(0.765f, 0.870f));
 
-            // 4. RIGHT DICE DOCK (Large Dice Button, Result Badge, Instruction Pill) — Right 21%
-            RightDockRect = SnackUiFactory.CreatePanel(safeRoot, "RightDiceDock", new Color(0.39f, 0.21f, 0.09f, 0.82f));
-            SetAnchored(RightDockRect, new Vector2(0.775f, 0.025f), new Vector2(0.985f, 0.865f));
+            // 4. RIGHT DICE DOCK (Wood-framed Dice Station, Glow Ring, Tap Badge, Last Roll Counter) — Right 21%
+            var rightPlaque = SnackUiFactory.CreateWoodPlaque(safeRoot, "RightDiceDock", new Color(0.42f, 0.23f, 0.11f, 0.88f), 6f, darkWoodFrame: true);
+            RightDockRect = rightPlaque.root;
+            SetAnchored(RightDockRect, new Vector2(0.775f, 0.025f), new Vector2(0.985f, 0.870f));
 
-            var instrCard = SnackUiFactory.CreatePanel(RightDockRect, "InstructionCard", SnackPalette.CreamLight);
-            SetAnchored(instrCard, new Vector2(0.07f, 0.76f), new Vector2(0.93f, 0.95f));
-            _instructionText = SnackUiFactory.CreateText(instrCard, "InstructionText", "Roll the dice and move!", 24f, SnackPalette.InkBrown);
-            SnackUiFactory.StretchFull(_instructionText.rectTransform, 12f);
+            var diceRibbon = SnackUiFactory.CreateHeaderRibbon(rightPlaque.face, "DiceRibbon", "DICE STATION",
+                SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 21f);
+            SetAnchored(diceRibbon, new Vector2(0.08f, 0.905f), new Vector2(0.92f, 0.980f));
 
-            // Large Easy-to-Tap Dice Button (keeps clean warm face even while non-interactable)
-            var dicePlate = SnackUiFactory.CreatePanel(RightDockRect, "DicePlate", SnackPalette.CreamWarm, raycast: true);
-            SetAnchored(dicePlate, new Vector2(0.08f, 0.28f), new Vector2(0.92f, 0.72f));
-            _diceButton = dicePlate.gameObject.AddComponent<UnityEngine.UI.Button>();
+            var instrPlaque = SnackUiFactory.CreateWoodPlaque(rightPlaque.face, "InstructionCard", SnackPalette.CreamLight, 4f);
+            SetAnchored(instrPlaque.root, new Vector2(0.05f, 0.725f), new Vector2(0.95f, 0.885f));
+            _instructionText = SnackUiFactory.CreateText(instrPlaque.face, "InstructionText", "Roll the dice and move!", 22f, SnackPalette.InkBrown);
+            SnackUiFactory.StretchFull(_instructionText.rectTransform, 10f);
+
+            // Large Easy-to-Tap Tactile Dice Button
+            var diceBase = SnackUiFactory.CreatePanel(rightPlaque.face, "DicePlate", SnackPalette.WoodFrameDark, raycast: true);
+            SetAnchored(diceBase, new Vector2(0.06f, 0.245f), new Vector2(0.94f, 0.700f));
+
+            var diceInner = SnackUiFactory.CreatePanel(diceBase, "DiceInnerFace", SnackPalette.CreamWarm, raycast: false);
+            diceInner.anchorMin = Vector2.zero;
+            diceInner.anchorMax = Vector2.one;
+            diceInner.offsetMin = new Vector2(6f, 10f);
+            diceInner.offsetMax = new Vector2(-6f, -6f);
+            SnackUiFactory.AddGlossStrip(diceInner, 0.20f);
+
+            _diceButton = diceBase.gameObject.AddComponent<UnityEngine.UI.Button>();
+            _diceButton.targetGraphic = diceInner.GetComponent<UnityEngine.UI.Image>();
             var diceBtnColors = _diceButton.colors;
             diceBtnColors.normalColor = Color.white;
             diceBtnColors.highlightedColor = new Color(1.03f, 1.03f, 1.03f, 1f);
-            diceBtnColors.pressedColor = new Color(0.94f, 0.94f, 0.94f, 1f);
+            diceBtnColors.pressedColor = new Color(0.93f, 0.93f, 0.93f, 1f);
             diceBtnColors.disabledColor = new Color(0.96f, 0.93f, 0.88f, 0.95f);
             _diceButton.colors = diceBtnColors;
-            dicePlate.gameObject.AddComponent<UiButtonFeedback>();
+            diceBase.gameObject.AddComponent<UiButtonFeedback>();
+
+            // Pulsing Golden Turn Glow Ring behind dice face
+            var glowGo = new GameObject("DiceGlowRing", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(AspectRatioFitter));
+            glowGo.transform.SetParent(diceInner, false);
+            SetAnchored(glowGo.GetComponent<RectTransform>(), new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.94f));
+            var glowArf = glowGo.GetComponent<AspectRatioFitter>();
+            glowArf.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            glowArf.aspectRatio = 1f;
+            _diceGlowRing = glowGo.GetComponent<UnityEngine.UI.Image>();
+            _diceGlowRing.sprite = SnackUiFactory.GetRingSprite();
+            _diceGlowRing.color = SnackPalette.GoldenYellow;
+            _diceGlowRing.raycastTarget = false;
 
             var diceImgGo = new GameObject("DiceFaceImage", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            diceImgGo.transform.SetParent(dicePlate, false);
-            SetAnchored(diceImgGo.GetComponent<RectTransform>(), new Vector2(0.12f, 0.24f), new Vector2(0.88f, 0.92f));
+            diceImgGo.transform.SetParent(diceInner, false);
+            SetAnchored(diceImgGo.GetComponent<RectTransform>(), new Vector2(0.14f, 0.28f), new Vector2(0.86f, 0.90f));
             _diceFaceImg = diceImgGo.GetComponent<UnityEngine.UI.Image>();
             _diceFaceImg.preserveAspect = true;
             _diceFaceImg.raycastTarget = false;
 
-            var tapBadge = SnackUiFactory.CreatePanel(dicePlate, "TapBadge", SnackPalette.BrightGreen);
-            SetAnchored(tapBadge, new Vector2(0.08f, 0.05f), new Vector2(0.92f, 0.22f));
+            var tapBadge = SnackUiFactory.CreatePill(diceInner, "TapBadge", SnackPalette.BrightGreen);
+            SetAnchored(tapBadge, new Vector2(0.07f, 0.045f), new Vector2(0.93f, 0.215f));
+            SnackUiFactory.AddGlossStrip(tapBadge, 0.22f);
             _tapBadgeImage = tapBadge.GetComponent<UnityEngine.UI.Image>();
-            _tapBadgeLabel = SnackUiFactory.CreateText(tapBadge, "TapLabel", "TAP TO ROLL", 24f, Color.white);
-            SnackUiFactory.StretchFull(_tapBadgeLabel.rectTransform, 4f);
+            _tapBadgeLabel = SnackUiFactory.CreateText(tapBadge, "TapLabel", "TAP TO ROLL", 22f, Color.white);
+            SnackUiFactory.StretchFull(_tapBadgeLabel.rectTransform, 6f);
 
-            var resultCard = SnackUiFactory.CreatePanel(RightDockRect, "DiceResultBadge", SnackPalette.GoldenYellow);
-            SetAnchored(resultCard, new Vector2(0.14f, 0.06f), new Vector2(0.86f, 0.23f));
-            var resTitle = SnackUiFactory.CreateText(resultCard, "ResTitle", "LAST ROLL", 18f, SnackPalette.InkBrown);
-            SetAnchored(resTitle.rectTransform, new Vector2(0.05f, 0.62f), new Vector2(0.95f, 0.94f));
-            _diceValueText = SnackUiFactory.CreateText(resultCard, "ResValue", "-", 44f, SnackPalette.InkBrown);
-            SetAnchored(_diceValueText.rectTransform, new Vector2(0.05f, 0.06f), new Vector2(0.95f, 0.66f));
+            // Last Roll Counter Plaque
+            var resultPlaque = SnackUiFactory.CreateWoodPlaque(rightPlaque.face, "DiceResultBadge", SnackPalette.GoldenYellow, 5f);
+            SetAnchored(resultPlaque.root, new Vector2(0.11f, 0.030f), new Vector2(0.89f, 0.215f));
+            SnackUiFactory.AddGlossStrip(resultPlaque.face, 0.22f);
+            var resTitle = SnackUiFactory.CreateText(resultPlaque.face, "ResTitle", "LAST ROLL", 17f, SnackPalette.InkBrown);
+            SetAnchored(resTitle.rectTransform, new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.94f));
+            _diceValueText = SnackUiFactory.CreateText(resultPlaque.face, "ResValue", "-", 46f, SnackPalette.InkBrown);
+            SetAnchored(_diceValueText.rectTransform, new Vector2(0.06f, 0.04f), new Vector2(0.94f, 0.64f));
 
             if (diceManager != null)
             {
@@ -216,22 +273,23 @@ namespace SnackAndLadder.UI
             img.raycastTarget = true;
             _pauseOverlay = scrim;
 
-            var card = SnackUiFactory.CreatePanel(scrim.transform, "PauseCard", SnackPalette.CreamLight);
-            SetAnchored(card, new Vector2(0.28f, 0.14f), new Vector2(0.72f, 0.86f));
+            var plaque = SnackUiFactory.CreateWoodPlaque(scrim.transform, "PauseCard", SnackPalette.CreamLight, 10f);
+            SetAnchored(plaque.root, new Vector2(0.28f, 0.14f), new Vector2(0.72f, 0.86f));
 
-            var title = SnackUiFactory.CreateText(card, "PauseTitle", "GAME PAUSED", 46f, SnackPalette.InkBrown);
-            SetAnchored(title.rectTransform, new Vector2(0.08f, 0.78f), new Vector2(0.92f, 0.92f));
+            var ribbon = SnackUiFactory.CreateHeaderRibbon(plaque.face, "PauseRibbon", "GAME PAUSED",
+                SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 38f);
+            SetAnchored(ribbon, new Vector2(0.10f, 0.79f), new Vector2(0.90f, 0.93f));
 
-            var resumeBtn = SnackUiFactory.CreateCartoonButton(card, "ResumeBtn", "RESUME", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 34f);
-            SetAnchored(resumeBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.57f), new Vector2(0.86f, 0.72f));
+            var resumeBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "ResumeBtn", "RESUME MATCH", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 32f);
+            SetAnchored(resumeBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.56f), new Vector2(0.88f, 0.71f));
             resumeBtn.onClick.AddListener(HandleResumeClicked);
 
-            var restartBtn = SnackUiFactory.CreateCartoonButton(card, "RestartBtn", "RESTART MATCH", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 30f);
-            SetAnchored(restartBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.39f), new Vector2(0.86f, 0.53f));
+            var restartBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "RestartBtn", "RESTART MATCH", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 30f);
+            SetAnchored(restartBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.36f), new Vector2(0.88f, 0.51f));
             restartBtn.onClick.AddListener(HandleRestartClicked);
 
-            var menuBtn = SnackUiFactory.CreateCartoonButton(card, "QuitLobbyBtn", "SAVE & MAIN MENU", SnackPalette.CoralRed, SnackPalette.CoralRedDark, Color.white, 28f);
-            SetAnchored(menuBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.19f), new Vector2(0.86f, 0.34f));
+            var menuBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "QuitLobbyBtn", "SAVE & MAIN MENU", SnackPalette.CoralRed, SnackPalette.CoralRedDark, Color.white, 28f);
+            SetAnchored(menuBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.15f), new Vector2(0.88f, 0.30f));
             menuBtn.onClick.AddListener(HandleQuitToLobby);
 
             _pauseOverlay.SetActive(false);
@@ -247,37 +305,45 @@ namespace SnackAndLadder.UI
             img.raycastTarget = true;
             _winnerOverlay = scrim;
 
-            var card = SnackUiFactory.CreatePanel(scrim.transform, "WinnerCard", SnackPalette.CreamLight);
-            SetAnchored(card, new Vector2(0.22f, 0.08f), new Vector2(0.78f, 0.92f));
+            var plaque = SnackUiFactory.CreateWoodPlaque(scrim.transform, "WinnerCard", SnackPalette.CreamLight, 10f);
+            SetAnchored(plaque.root, new Vector2(0.22f, 0.08f), new Vector2(0.78f, 0.92f));
 
-            var crownBanner = SnackUiFactory.CreatePanel(card, "CrownBanner", SnackPalette.GoldenYellow);
-            SetAnchored(crownBanner, new Vector2(0.10f, 0.80f), new Vector2(0.90f, 0.94f));
-            _winnerTitleText = SnackUiFactory.CreateText(crownBanner, "WinnerTitle", "WINNER!", 42f, SnackPalette.InkBrown);
-            SnackUiFactory.StretchFull(_winnerTitleText.rectTransform, 8f);
+            var crownBanner = SnackUiFactory.CreateHeaderRibbon(plaque.face, "CrownBanner", "WINNER!",
+                SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 40f);
+            SetAnchored(crownBanner, new Vector2(0.08f, 0.80f), new Vector2(0.92f, 0.94f));
+            _winnerTitleText = crownBanner.GetComponentInChildren<TextMeshProUGUI>();
 
-            var stage = new GameObject("WinnerAvatarStage", typeof(RectTransform));
-            stage.transform.SetParent(card, false);
-            SetAnchored(stage.GetComponent<RectTransform>(), new Vector2(0.32f, 0.42f), new Vector2(0.68f, 0.77f));
+            var stage = SnackUiFactory.CreatePanel(plaque.face, "WinnerAvatarStage", SnackPalette.CreamWarm);
+            SetAnchored(stage, new Vector2(0.24f, 0.42f), new Vector2(0.76f, 0.77f));
+
+            var glowRing = new GameObject("WinnerGlow", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(AspectRatioFitter));
+            glowRing.transform.SetParent(stage, false);
+            SnackUiFactory.StretchFull(glowRing.GetComponent<RectTransform>(), 14f);
+            glowRing.GetComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            var gImg = glowRing.GetComponent<UnityEngine.UI.Image>();
+            gImg.sprite = SnackUiFactory.GetCircleSprite();
+            gImg.color = new Color(SnackPalette.GoldenYellow.r, SnackPalette.GoldenYellow.g, SnackPalette.GoldenYellow.b, 0.35f);
+            gImg.raycastTarget = false;
 
             var avGo = new GameObject("WinnerAvatar", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            avGo.transform.SetParent(stage.transform, false);
+            avGo.transform.SetParent(stage, false);
             _winnerAvatarBounce = avGo.GetComponent<RectTransform>();
             _winnerAvatarBounce.anchorMin = new Vector2(0.5f, 0.5f);
             _winnerAvatarBounce.anchorMax = new Vector2(0.5f, 0.5f);
-            _winnerAvatarBounce.sizeDelta = new Vector2(240f, 240f);
+            _winnerAvatarBounce.sizeDelta = new Vector2(220f, 220f);
             _winnerAvatar = avGo.GetComponent<UnityEngine.UI.Image>();
             _winnerAvatar.preserveAspect = true;
             _winnerAvatar.raycastTarget = false;
 
-            _winnerStatsText = SnackUiFactory.CreateText(card, "WinnerStats", "Finished on Square 100!", 28f, SnackPalette.InkBrownMuted);
-            SetAnchored(_winnerStatsText.rectTransform, new Vector2(0.08f, 0.25f), new Vector2(0.92f, 0.40f));
+            _winnerStatsText = SnackUiFactory.CreateText(plaque.face, "WinnerStats", "Finished on Square 100!", 26f, SnackPalette.InkBrownMuted);
+            SetAnchored(_winnerStatsText.rectTransform, new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.40f));
 
-            var rematchBtn = SnackUiFactory.CreateCartoonButton(card, "RematchBtn", "PLAY AGAIN", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 34f);
-            SetAnchored(rematchBtn.GetComponent<RectTransform>(), new Vector2(0.08f, 0.06f), new Vector2(0.48f, 0.20f));
+            var rematchBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "RematchBtn", "PLAY AGAIN", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 32f);
+            SetAnchored(rematchBtn.GetComponent<RectTransform>(), new Vector2(0.07f, 0.06f), new Vector2(0.48f, 0.20f));
             rematchBtn.onClick.AddListener(HandleRestartClicked);
 
-            var lobbyBtn = SnackUiFactory.CreateCartoonButton(card, "WinnerLobbyBtn", "MAIN LOBBY", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 34f);
-            SetAnchored(lobbyBtn.GetComponent<RectTransform>(), new Vector2(0.52f, 0.06f), new Vector2(0.92f, 0.20f));
+            var lobbyBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "WinnerLobbyBtn", "MAIN LOBBY", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 32f);
+            SetAnchored(lobbyBtn.GetComponent<RectTransform>(), new Vector2(0.52f, 0.06f), new Vector2(0.93f, 0.20f));
             lobbyBtn.onClick.AddListener(HandleQuitToLobby);
 
             _winnerOverlay.SetActive(false);
@@ -305,47 +371,85 @@ namespace SnackAndLadder.UI
 
         private static PlayerCardView CreatePlayerCardWidget(Transform parent)
         {
-            RectTransform root = SnackUiFactory.CreatePanel(parent, "PlayerCard", SnackPalette.CreamLight);
-            var view = root.gameObject.AddComponent<PlayerCardView>();
+            // Compact fixed-height card so 2P/3P/4P matches ALWAYS look rich & properly proportioned!
+            var rootGo = new GameObject("PlayerCard", typeof(RectTransform), typeof(LayoutElement));
+            rootGo.transform.SetParent(parent, false);
+            var le = rootGo.GetComponent<LayoutElement>();
+            le.minHeight = 140f;
+            le.preferredHeight = 160f;
+            le.flexibleHeight = 0f;
 
-            // Highlight Border Frame
-            RectTransform borderRt = SnackUiFactory.CreatePanel(root, "HighlightBorder", SnackPalette.GoldenYellow);
-            SnackUiFactory.StretchFull(borderRt, -4f);
-            borderRt.SetAsFirstSibling();
+            var view = rootGo.AddComponent<PlayerCardView>();
+
+            // Pulsing golden active-turn outer halo border
+            RectTransform borderRt = SnackUiFactory.CreatePanel(rootGo.transform, "HighlightBorder", SnackPalette.GoldenYellow);
+            SnackUiFactory.StretchFull(borderRt, -5f);
             var borderImg = borderRt.GetComponent<UnityEngine.UI.Image>();
             borderImg.enabled = false;
 
-            var innerFace = SnackUiFactory.CreatePanel(root, "InnerFace", SnackPalette.CreamLight);
-            SnackUiFactory.StretchFull(innerFace, 4f);
+            // Soft drop shadow + warm wood outer rim
+            RectTransform rimRt = SnackUiFactory.CreatePanel(rootGo.transform, "CardRim", SnackPalette.WoodFrameDark);
+            SnackUiFactory.StretchFull(rimRt);
 
-            var avGo = new GameObject("Avatar", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            avGo.transform.SetParent(innerFace, false);
-            SetAnchored(avGo.GetComponent<RectTransform>(), new Vector2(0.04f, 0.14f), new Vector2(0.32f, 0.86f));
-            var avImg = avGo.GetComponent<UnityEngine.UI.Image>();
-            avImg.preserveAspect = true;
-            avImg.raycastTarget = false;
+            // Inner glossy card face
+            RectTransform innerFace = SnackUiFactory.CreatePanel(rimRt, "InnerFace", SnackPalette.CreamLight);
+            innerFace.anchorMin = Vector2.zero;
+            innerFace.anchorMax = Vector2.one;
+            innerFace.offsetMin = new Vector2(4f, 6f);
+            innerFace.offsetMax = new Vector2(-4f, -3f);
+            SnackUiFactory.AddGlossStrip(innerFace, 0.16f);
 
+            // Left vertical character accent stripe
+            var stripeRt = SnackUiFactory.CreatePanel(innerFace, "AccentStripe", SnackPalette.WarmOrange);
+            SetAnchored(stripeRt, new Vector2(0.018f, 0.12f), new Vector2(0.040f, 0.88f));
+            var stripeImg = stripeRt.GetComponent<UnityEngine.UI.Image>();
+
+            // Left circular framed snack character medallion
+            var medallionSlot = new GameObject("MedallionSlot", typeof(RectTransform));
+            medallionSlot.transform.SetParent(innerFace, false);
+            SetAnchored(medallionSlot.GetComponent<RectTransform>(), new Vector2(0.055f, 0.12f), new Vector2(0.355f, 0.88f));
+            var medallion = SnackUiFactory.CreateAvatarMedallion(medallionSlot.transform, "AvatarMedallion", SnackPalette.WarmOrange);
+            SnackUiFactory.StretchFull(medallion.root);
+
+            // Online connection status dot (top-right corner)
             var connGo = new GameObject("ConnDot", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             connGo.transform.SetParent(innerFace, false);
             var connRt = connGo.GetComponent<RectTransform>();
             connRt.anchorMin = new Vector2(0.90f, 0.78f);
-            connRt.anchorMax = new Vector2(0.97f, 0.92f);
+            connRt.anchorMax = new Vector2(0.96f, 0.91f);
             connRt.offsetMin = Vector2.zero;
             connRt.offsetMax = Vector2.zero;
             var connImg = connGo.GetComponent<UnityEngine.UI.Image>();
             connImg.sprite = SnackUiFactory.GetCircleSprite();
             connImg.raycastTarget = false;
 
+            // Top row: Bold player display name
             var nameTxt = SnackUiFactory.CreateText(innerFace, "Name", "Player", 23f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(nameTxt.rectTransform, new Vector2(0.35f, 0.54f), new Vector2(0.90f, 0.90f));
+            SetAnchored(nameTxt.rectTransform, new Vector2(0.385f, 0.66f), new Vector2(0.90f, 0.93f));
 
-            var sqTxt = SnackUiFactory.CreateText(innerFace, "Square", "SQ 1", 22f, SnackPalette.WarmOrangeDark, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(sqTxt.rectTransform, new Vector2(0.35f, 0.24f), new Vector2(0.68f, 0.56f));
+            // Middle row: High-contrast SQ pill + 1..100 race progress bar
+            var sqPill = SnackUiFactory.CreateBadgePill(innerFace, "SquarePill", "SQ 1", SnackPalette.WarmOrange, Color.white, 16f);
+            SetAnchored(sqPill.root, new Vector2(0.385f, 0.38f), new Vector2(0.625f, 0.61f));
 
-            var stTxt = SnackUiFactory.CreateText(innerFace, "Status", "Waiting", 19f, SnackPalette.InkBrownMuted, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(stTxt.rectTransform, new Vector2(0.35f, 0.04f), new Vector2(0.95f, 0.30f));
+            var progress = SnackUiFactory.CreateProgressBar(innerFace, "RaceProgress", new Color(0.84f, 0.72f, 0.56f, 0.90f), SnackPalette.WarmOrange);
+            SetAnchored(progress.root, new Vector2(0.648f, 0.43f), new Vector2(0.958f, 0.56f));
 
-            view.BindReferences(innerFace.GetComponent<UnityEngine.UI.Image>(), borderImg, avImg, connImg, nameTxt, sqTxt, stTxt);
+            // Bottom row: Crisp turn status pill badge
+            var statusPill = SnackUiFactory.CreateBadgePill(innerFace, "StatusPill", "Waiting", SnackPalette.CreamWarm, SnackPalette.InkBrownMuted, 17f);
+            SetAnchored(statusPill.root, new Vector2(0.385f, 0.08f), new Vector2(0.955f, 0.33f));
+
+            view.BindReferences(
+                innerFace.GetComponent<UnityEngine.UI.Image>(),
+                borderImg,
+                stripeImg,
+                medallion.discImg,
+                medallion.iconImg,
+                connImg,
+                statusPill.pillImg,
+                progress.fillImg,
+                nameTxt,
+                sqPill.label,
+                statusPill.label);
             return view;
         }
 
@@ -391,10 +495,12 @@ namespace SnackAndLadder.UI
                 _playerCards[i].SetActiveTurn(i == activeIndex, isAI);
             }
 
+            PlayerController active = playerManager != null ? playerManager.GetPlayer(activeIndex) : null;
+            bool canRoll = _matchController != null && _matchController.CanLocalHumanRoll && phase == TurnPhase.WaitingForRoll;
+            _canHumanRollNow = canRoll;
+
             if (_tapBadgeImage != null && _tapBadgeLabel != null)
             {
-                PlayerController active = playerManager != null ? playerManager.GetPlayer(activeIndex) : null;
-                bool canRoll = _matchController != null && _matchController.CanLocalHumanRoll && phase == TurnPhase.WaitingForRoll;
                 if (phase == TurnPhase.RollingDice || phase == TurnPhase.MovingToken)
                 {
                     _tapBadgeImage.color = SnackPalette.WarmOrange;
@@ -454,6 +560,7 @@ namespace SnackAndLadder.UI
 
         private void HandleMatchWon(int winnerIndex, int totalMoves)
         {
+            _canHumanRollNow = false;
             if (_winnerOverlay == null) return;
             PlayerController winner = playerManager != null ? playerManager.GetPlayer(winnerIndex) : null;
             if (winner != null)

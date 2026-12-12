@@ -6,14 +6,16 @@ namespace SnackAndLadder.Board
 {
     /// <summary>
     /// Builds 5 friendly, animated 2.5D cartoon snakes following BoardGeometry cubic Bezier paths,
-    /// with properly tile-normalized smiling head sprites, seamless plump striped bodies,
-    /// soft drop shadows, and gentle idle head sway.
+    /// using 5 color-matched neck-free smiling vinyl-toy snake heads (zero muddy tinting),
+    /// seamless plump striped bodies tucked cleanly behind each head, soft drop shadows,
+    /// and gentle playful idle head sway &amp; bob.
     /// </summary>
     public sealed class SnakeManager : MonoBehaviour
     {
-        [SerializeField] private Sprite snakeHeadSprite;
-        [SerializeField] private int bodySegments = 64;
-        [SerializeField] private float targetHeadWorldWidth = 0.84f;
+        [SerializeField] private Sprite[] snakeHeadSprites = new Sprite[5];
+        [SerializeField] private Sprite snakeHeadSprite; // Legacy fallback
+        [SerializeField] private int bodySegments = 72;
+        [SerializeField] private float targetHeadWorldWidth = 0.82f;
 
         private readonly List<SnakeVisualRig> _rigs = new List<SnakeVisualRig>();
         private float _idleTimer;
@@ -24,6 +26,7 @@ namespace SnackAndLadder.Board
         {
             public Transform Root;
             public Transform Head;
+            public Vector3 HeadBaseLocalPos;
             public Vector3 HeadWorldPos;
             public Vector3 TailWorldPos;
             public float WaveAmplitude;
@@ -33,6 +36,15 @@ namespace SnackAndLadder.Board
         }
 
         public void SetSnakeHeadSprite(Sprite sprite) => snakeHeadSprite = sprite;
+
+        public void SetSnakeHeadSprites(Sprite[] sprites)
+        {
+            snakeHeadSprites = sprites ?? new Sprite[0];
+            if (snakeHeadSprites.Length > 0 && snakeHeadSprites[0] != null)
+            {
+                snakeHeadSprite = snakeHeadSprites[0];
+            }
+        }
 
         public void BuildSnakes(BoardManager board, IReadOnlyList<BoardLinkData> snakes)
         {
@@ -64,9 +76,21 @@ namespace SnackAndLadder.Board
             {
                 SnakeVisualRig rig = _rigs[i];
                 if (rig.Head == null) continue;
-                float sway = Mathf.Sin(_idleTimer * 2.4f + rig.PhaseOffset) * 6.0f;
+                float sway = Mathf.Sin(_idleTimer * 2.3f + rig.PhaseOffset) * 5.2f;
+                float bob = Mathf.Sin(_idleTimer * 3.1f + rig.PhaseOffset) * 0.022f;
                 rig.Head.localRotation = rig.BaseHeadRotation * Quaternion.Euler(0f, 0f, sway);
+                rig.Head.localPosition = rig.HeadBaseLocalPos + new Vector3(0f, bob, 0f);
             }
+        }
+
+        private Sprite GetHeadSpriteForIndex(int index)
+        {
+            if (snakeHeadSprites != null && snakeHeadSprites.Length > 0)
+            {
+                Sprite candidate = snakeHeadSprites[index % snakeHeadSprites.Length];
+                if (candidate != null) return candidate;
+            }
+            return snakeHeadSprite;
         }
 
         private void CreateSnakeVisual(int index, BoardLinkData data, Vector3 headPos, Vector3 tailPos, Sprite dotSprite)
@@ -77,19 +101,20 @@ namespace SnackAndLadder.Board
 
             Color primary = SnackPalette.SnakePrimaryColors[index % SnackPalette.SnakePrimaryColors.Length];
             Color stripe = SnackPalette.SnakeBellyColors[index % SnackPalette.SnakeBellyColors.Length];
-            Color outline = Color.Lerp(primary, SnackPalette.InkBrown, 0.58f);
+            Color outline = Color.Lerp(primary, SnackPalette.InkBrown, 0.56f);
 
             var root = new GameObject($"Snake_{index + 1}_{data.StartSquare}_to_{data.EndSquare}");
             root.transform.SetParent(transform, false);
 
-            // Smooth, seamless plump 2.5D vinyl body (64 overlapping discs from tail to neck)
-            int segments = Mathf.Max(48, bodySegments);
-            for (int s = segments; s >= 2; s--)
+            // Smooth, seamless plump 2.5D vinyl body running all the way from tail (s=segments) to head center (s=0)
+            // Tucking s=0..2 directly behind the neck-free head guarantees zero visible gap at any curve angle!
+            int segments = Mathf.Max(60, bodySegments);
+            for (int s = segments; s >= 0; s--)
             {
                 float t = (float)s / segments;
                 Vector3 pt = BoardGeometry.EvaluateSnakeCurve(headPos, tailPos, t, waveAmp, direction);
-                // Smooth organic taper: plump neck (0.34) -> slender cute tail tip (0.11)
-                float diameter = Mathf.Lerp(0.36f, 0.11f, Mathf.Pow(t, 1.25f));
+                // Organic smooth taper: plush neck (0.39) -> cute rounded tail tip (0.11)
+                float diameter = Mathf.Lerp(0.39f, 0.11f, Mathf.Pow(t, 1.22f));
 
                 // Ground drop shadow
                 CreateCircle(root.transform, $"Sh_{s}", dotSprite, SnackPalette.SoftShadow,
@@ -97,56 +122,60 @@ namespace SnackAndLadder.Board
 
                 // Dark cartoon outline rim
                 CreateCircle(root.transform, $"Out_{s}", dotSprite, outline,
-                    pt + new Vector3(0f, 0f, -0.10f), diameter * 1.22f, 15);
+                    pt + new Vector3(0f, 0f, -0.10f), diameter * 1.21f, 15);
 
-                // Alternating soft candy-striped cartoon body (smooth bands every 6 segments)
-                bool isStripeBand = ((s / 5) % 2 == 0);
-                Color bodyColor = isStripeBand ? Color.Lerp(primary, stripe, 0.45f) : primary;
+                // Alternating playful candy-striped cartoon body (smooth rounded bands)
+                float bandWave = Mathf.Sin(t * Mathf.PI * 12f);
+                Color bodyColor = bandWave > 0.25f
+                    ? Color.Lerp(primary, stripe, 0.52f)
+                    : primary;
                 CreateCircle(root.transform, $"Body_{s}", dotSprite, bodyColor,
                     pt + new Vector3(0f, 0f, -0.12f), diameter, 16);
 
-                // Top-left vinyl specular gloss
+                // Soft belly sheen + top-left vinyl specular gloss
                 if (s % 2 == 0 && diameter > 0.16f)
                 {
-                    CreateCircle(root.transform, $"Gl_{s}", dotSprite, new Color(1f, 1f, 1f, 0.28f),
-                        pt + new Vector3(-diameter * 0.16f, diameter * 0.16f, -0.13f), diameter * 0.36f, 17);
+                    CreateCircle(root.transform, $"Gl_{s}", dotSprite, new Color(1f, 1f, 1f, 0.30f),
+                        pt + new Vector3(-diameter * 0.16f, diameter * 0.17f, -0.13f), diameter * 0.34f, 17);
                 }
             }
 
-            // Friendly Smiling Cartoon Head — normalized cleanly to ~0.84 world units so it sits neatly on its square!
+            // Friendly Smiling Neck-Free Cartoon Head — color-matched sprite rendered at pure Color.white!
             Vector3 bodyDir = (tailPos - headPos).normalized;
-            float gentleTilt = Mathf.Clamp(bodyDir.x * -24f, -24f, 24f);
+            float gentleTilt = Mathf.Clamp(bodyDir.x * -15f, -15f, 15f);
             Quaternion baseRot = Quaternion.Euler(0f, 0f, gentleTilt);
 
             var headGo = new GameObject("SnakeHead");
             headGo.transform.SetParent(root.transform, false);
-            headGo.transform.position = headPos + new Vector3(0f, 0.06f, -0.18f);
+            Vector3 headLocalPos = headPos + new Vector3(0f, 0.05f, -0.18f);
+            headGo.transform.localPosition = headLocalPos;
             headGo.transform.localRotation = baseRot;
 
-            if (snakeHeadSprite != null)
+            Sprite chosenHead = GetHeadSpriteForIndex(index);
+            if (chosenHead != null)
             {
-                Vector2 spriteBounds = snakeHeadSprite.bounds.size;
+                Vector2 spriteBounds = chosenHead.bounds.size;
                 float maxAxis = Mathf.Max(0.01f, Mathf.Max(spriteBounds.x, spriteBounds.y));
                 float normalizedScale = targetHeadWorldWidth / maxAxis;
 
-                // Soft shadow under snake head
+                // Soft grounded shadow under the snake head
                 var headShadowGo = new GameObject("HeadShadow");
                 headShadowGo.transform.SetParent(headGo.transform, false);
                 headShadowGo.transform.localPosition = new Vector3(0.05f, -0.07f, 0.02f);
                 headShadowGo.transform.localScale = Vector3.one * (normalizedScale * 1.03f);
                 var shSr = headShadowGo.AddComponent<SpriteRenderer>();
-                shSr.sprite = snakeHeadSprite;
-                shSr.color = new Color(0.18f, 0.08f, 0.03f, 0.30f);
+                shSr.sprite = chosenHead;
+                shSr.color = new Color(0.18f, 0.08f, 0.03f, 0.32f);
                 shSr.sortingOrder = 19;
 
-                // Smiling vinyl snake head tinted harmoniously to match its body
+                // Vibrant color-matched smiling snake head (pure Color.white = zero muddy color shift!)
                 var headArtGo = new GameObject("HeadArt");
                 headArtGo.transform.SetParent(headGo.transform, false);
                 headArtGo.transform.localPosition = Vector3.zero;
                 headArtGo.transform.localScale = Vector3.one * normalizedScale;
                 var headSr = headArtGo.AddComponent<SpriteRenderer>();
-                headSr.sprite = snakeHeadSprite;
-                headSr.color = index == 0 ? Color.white : Color.Lerp(Color.white, primary, 0.38f);
+                headSr.sprite = chosenHead;
+                headSr.color = Color.white;
                 headSr.sortingOrder = 22;
             }
             else
@@ -158,6 +187,7 @@ namespace SnackAndLadder.Board
             {
                 Root = root.transform,
                 Head = headGo.transform,
+                HeadBaseLocalPos = headLocalPos,
                 HeadWorldPos = headPos,
                 TailWorldPos = tailPos,
                 WaveAmplitude = waveAmp,

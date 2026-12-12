@@ -47,20 +47,20 @@ MonoBehaviour:
   - StartSquare: 17
     EndSquare: 7
     Type: 2
-    TintColor: {r: 0.18039216, g: 0.8, b: 0.44313726, a: 1}
+    TintColor: {r: 0.30980393, g: 0.69411767, b: 0.28235295, a: 1}
   - StartSquare: 54
     EndSquare: 34
     Type: 2
-    TintColor: {r: 0.60784316, g: 0.34901962, b: 0.7137255, a: 1}
+    TintColor: {r: 0.6666667, g: 0.4, b: 0.81960785, a: 1}
   - StartSquare: 62
     EndSquare: 19
     Type: 2
-    TintColor: {r: 1, g: 0.41960785, b: 0.41960785, a: 1}
+    TintColor: {r: 0.92156863, g: 0.42745098, b: 0.36862746, a: 1}
   - StartSquare: 87
     EndSquare: 49
     Type: 2
-    TintColor: {r: 0.101960786, g: 0.7372549, b: 0.6117647, a: 1}
+    TintColor: {r: 0.25490198, g: 0.7490196, b: 0.6627451, a: 1}
   - StartSquare: 95
     EndSquare: 75
     Type: 2
-    TintColor: {r: 1, g: 0.62352943, b: 0.2627451, a: 1}
+    TintColor: {r: 0.95686275, g: 0.58431375, b: 0.16862746, a: 1}

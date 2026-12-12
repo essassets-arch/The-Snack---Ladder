@@ -11,9 +11,9 @@ using SnackAndLadder.Settings;
 namespace SnackAndLadder.UI
 {
     /// <summary>
-    /// Controls Screens 2, 3, 4, 5, 14, and 15 inside MainMenu.unity (Portrait):
+    /// Controls Screens 2, 3, 4, 5, 14, and 15 inside MainMenu.unity with responsive Portrait + Landscape 2.5D tabletop craft:
     /// 2. Welcome Screen | 3. Guest Login | 4. Main Lobby (Hero PLAY CTA + Resume)
-    /// 5. Game Mode Selection | 14. Player Profile | 15. Settings
+    /// 5. Game Mode Selection (Illustrated Mascot Mode Cards) | 14. Player Profile | 15. Settings
     /// </summary>
     public sealed class MainMenuFlowController : MonoBehaviour
     {
@@ -24,15 +24,20 @@ namespace SnackAndLadder.UI
 
         private readonly Dictionary<AppScreenId, GameObject> _panels = new Dictionary<AppScreenId, GameObject>();
         private AppScreenId _currentScreen = AppScreenId.MainLobby;
+        private bool _lastBuiltLandscape;
+        private bool _hasBuiltOnce;
 
         // Live dynamic UI bindings
         private UnityEngine.UI.Button _resumeMatchBtn;
         private TextMeshProUGUI _lobbyGreetingText;
         private UnityEngine.UI.Image _lobbyAvatarImage;
+        private UnityEngine.UI.Image _lobbyAvatarDisc;
         private TMP_InputField _guestNameInput;
         private TMP_InputField _profileNameInput;
         private TextMeshProUGUI _profileStatsText;
         private UnityEngine.UI.Image _profileAvatarPreview;
+        private UnityEngine.UI.Image _profileAvatarDisc;
+        private readonly UnityEngine.UI.Image[] _profilePickGlows = new UnityEngine.UI.Image[4];
         private UnityEngine.UI.Slider _musicSlider;
         private UnityEngine.UI.Slider _sfxSlider;
         private TextMeshProUGUI _musicToggleLabel;
@@ -58,7 +63,7 @@ namespace SnackAndLadder.UI
             OrientationManager.Instance?.SetPortraitMode();
 
             LoadFallbackArtIfNeeded();
-            BuildAllMenuPanels();
+            BuildAllMenuPanels(IsLandscapeNow());
 
             AppScreenId target = GameManager.Instance != null ? GameManager.Instance.InitialMainMenuScreen : AppScreenId.MainLobby;
             ShowScreen(target);
@@ -66,6 +71,14 @@ namespace SnackAndLadder.UI
 
         private void Update()
         {
+            bool landscape = IsLandscapeNow();
+            if (_hasBuiltOnce && landscape != _lastBuiltLandscape)
+            {
+                AppScreenId keep = _currentScreen;
+                BuildAllMenuPanels(landscape);
+                ShowScreen(keep);
+            }
+
             if (_currentScreen == AppScreenId.Welcome && _welcomePromptText != null)
             {
                 float alpha = 0.65f + Mathf.Sin(Time.unscaledTime * 3.2f) * 0.35f;
@@ -74,6 +87,8 @@ namespace SnackAndLadder.UI
                 _welcomePromptText.color = c;
             }
         }
+
+        private static bool IsLandscapeNow() => Screen.width > Screen.height;
 
         public void ShowScreen(AppScreenId screenId)
         {
@@ -89,8 +104,11 @@ namespace SnackAndLadder.UI
             else if (screenId == AppScreenId.GuestLogin) RefreshGuestInput();
         }
 
-        private void BuildAllMenuPanels()
+        private void BuildAllMenuPanels(bool landscape)
         {
+            _lastBuiltLandscape = landscape;
+            _hasBuiltOnce = true;
+
             var canvas = GetComponentInParent<Canvas>();
             if (canvas == null) return;
 
@@ -109,65 +127,88 @@ namespace SnackAndLadder.UI
             }
             _panels.Clear();
 
-            BuildWelcomePanel(safeRoot);
-            BuildGuestLoginPanel(safeRoot);
-            BuildMainLobbyPanel(safeRoot);
-            BuildModeSelectionPanel(safeRoot);
-            BuildProfilePanel(safeRoot);
-            BuildSettingsPanel(safeRoot);
+            BuildWelcomePanel(safeRoot, landscape);
+            BuildGuestLoginPanel(safeRoot, landscape);
+            BuildMainLobbyPanel(safeRoot, landscape);
+            BuildModeSelectionPanel(safeRoot, landscape);
+            BuildProfilePanel(safeRoot, landscape);
+            BuildSettingsPanel(safeRoot, landscape);
         }
 
         // Screen 2: Welcome Screen
-        private void BuildWelcomePanel(Transform parent)
+        private void BuildWelcomePanel(Transform parent, bool landscape)
         {
             RectTransform panel = CreateFullScreenContainer(parent, "Panel_Welcome", AppScreenId.Welcome);
 
-            var card = SnackUiFactory.CreatePanel(panel, "WelcomeCard", new Color(1f, 0.97f, 0.90f, 0.95f));
-            card.anchorMin = new Vector2(0.08f, 0.14f);
-            card.anchorMax = new Vector2(0.92f, 0.88f);
-            card.offsetMin = Vector2.zero;
-            card.offsetMax = Vector2.zero;
+            var plaque = SnackUiFactory.CreateWoodPlaque(panel, "WelcomeCard", SnackPalette.CreamLight, 10f);
+            SetAnchored(plaque.root,
+                landscape ? new Vector2(0.16f, 0.10f) : new Vector2(0.06f, 0.12f),
+                landscape ? new Vector2(0.84f, 0.90f) : new Vector2(0.94f, 0.89f));
+            RectTransform card = plaque.face;
 
-            var logo = CreateLogoImage(card, new Vector2(0.5f, 0.72f), new Vector2(360f, 360f));
-            var title = SnackUiFactory.CreateText(card, "Title", "THE SNACK & LADDER", 56f, SnackPalette.InkBrown);
-            SetAnchored(title.rectTransform, new Vector2(0.08f, 0.43f), new Vector2(0.92f, 0.54f));
+            CreateResponsiveLogo(card,
+                landscape ? new Vector2(0.06f, 0.22f) : new Vector2(0.20f, 0.56f),
+                landscape ? new Vector2(0.44f, 0.86f) : new Vector2(0.80f, 0.93f));
 
-            var sub = SnackUiFactory.CreateText(card, "Subtitle", "Roll the dice, climb crisp ladders,\nand race your favorite snacks to 100!", 30f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Normal);
-            SetAnchored(sub.rectTransform, new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.43f));
+            var title = SnackUiFactory.CreateText(card, "Title", "THE SNACK & LADDER", landscape ? 44f : 50f, SnackPalette.InkBrown);
+            SetAnchored(title.rectTransform,
+                landscape ? new Vector2(0.46f, 0.68f) : new Vector2(0.06f, 0.44f),
+                landscape ? new Vector2(0.95f, 0.86f) : new Vector2(0.94f, 0.55f));
 
-            var guestBtn = SnackUiFactory.CreateCartoonButton(card, "ContinueGuestBtn", "PLAY AS GUEST", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 38f);
-            SetAnchored(guestBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.15f), new Vector2(0.88f, 0.255f));
+            var sub = SnackUiFactory.CreateText(card, "Subtitle",
+                "Roll the dice, climb crisp ladders,\nand race your favorite snacks to 100!",
+                landscape ? 24f : 28f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Normal);
+            SetAnchored(sub.rectTransform,
+                landscape ? new Vector2(0.46f, 0.46f) : new Vector2(0.08f, 0.30f),
+                landscape ? new Vector2(0.95f, 0.66f) : new Vector2(0.92f, 0.43f));
+
+            var guestBtn = SnackUiFactory.CreateCartoonButton(card, "ContinueGuestBtn", "PLAY AS GUEST",
+                SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, landscape ? 32f : 36f);
+            SetAnchored(guestBtn.GetComponent<RectTransform>(),
+                landscape ? new Vector2(0.48f, 0.25f) : new Vector2(0.10f, 0.16f),
+                landscape ? new Vector2(0.93f, 0.41f) : new Vector2(0.90f, 0.27f));
             guestBtn.onClick.AddListener(() => ShowScreen(AppScreenId.GuestLogin));
 
-            var skipBtn = SnackUiFactory.CreateCartoonButton(card, "SkipToLobbyBtn", "JUMP STRAIGHT IN", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 30f);
-            SetAnchored(skipBtn.GetComponent<RectTransform>(), new Vector2(0.18f, 0.05f), new Vector2(0.82f, 0.125f));
+            var skipBtn = SnackUiFactory.CreateCartoonButton(card, "SkipToLobbyBtn", "JUMP STRAIGHT IN",
+                SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, landscape ? 26f : 28f);
+            SetAnchored(skipBtn.GetComponent<RectTransform>(),
+                landscape ? new Vector2(0.52f, 0.09f) : new Vector2(0.16f, 0.05f),
+                landscape ? new Vector2(0.89f, 0.21f) : new Vector2(0.84f, 0.135f));
             skipBtn.onClick.AddListener(() =>
             {
                 MarkOnboardingDone(null);
                 ShowScreen(AppScreenId.MainLobby);
             });
 
-            _welcomePromptText = SnackUiFactory.CreateText(panel, "TapHint", "NO ACCOUNT NEEDED FOR LOCAL PLAY", 24f, SnackPalette.CreamLight);
-            SetAnchored(_welcomePromptText.rectTransform, new Vector2(0.1f, 0.05f), new Vector2(0.9f, 0.11f));
+            var hintPill = SnackUiFactory.CreatePill(panel, "TapHintPill", new Color(0.28f, 0.14f, 0.06f, 0.86f));
+            SetAnchored(hintPill,
+                landscape ? new Vector2(0.28f, 0.020f) : new Vector2(0.12f, 0.025f),
+                landscape ? new Vector2(0.72f, 0.082f) : new Vector2(0.88f, 0.088f));
+            _welcomePromptText = SnackUiFactory.CreateText(hintPill, "TapHint", "NO ACCOUNT NEEDED FOR LOCAL PLAY", 20f, SnackPalette.CreamLight);
+            SnackUiFactory.StretchFull(_welcomePromptText.rectTransform, 8f);
         }
 
-        // Screen 3: Guest Login (Optional Nickname & Favorite Snack — zero forced signup)
-        private void BuildGuestLoginPanel(Transform parent)
+        // Screen 3: Guest Login
+        private void BuildGuestLoginPanel(Transform parent, bool landscape)
         {
             RectTransform panel = CreateFullScreenContainer(parent, "Panel_GuestLogin", AppScreenId.GuestLogin);
-            BuildTopHeader(panel, "GUEST PLAYER", () => ShowScreen(AppScreenId.Welcome));
+            BuildTopHeader(panel, "GUEST PLAYER", landscape, () => ShowScreen(AppScreenId.Welcome));
 
-            var card = SnackUiFactory.CreatePanel(panel, "GuestCard", new Color(1f, 0.97f, 0.90f, 0.96f));
-            SetAnchored(card, new Vector2(0.08f, 0.22f), new Vector2(0.92f, 0.80f));
+            var plaque = SnackUiFactory.CreateWoodPlaque(panel, "GuestCard", SnackPalette.CreamLight, 10f);
+            SetAnchored(plaque.root,
+                landscape ? new Vector2(0.22f, 0.14f) : new Vector2(0.06f, 0.20f),
+                landscape ? new Vector2(0.78f, 0.82f) : new Vector2(0.94f, 0.82f));
+            RectTransform card = plaque.face;
 
-            var info = SnackUiFactory.CreateText(card, "Info", "Pick your player name.\nYou can change it anytime!", 32f, SnackPalette.InkBrown);
-            SetAnchored(info.rectTransform, new Vector2(0.08f, 0.72f), new Vector2(0.92f, 0.90f));
+            var info = SnackUiFactory.CreateText(card, "Info", "Pick your player name.\nYou can change it anytime!", 30f, SnackPalette.InkBrown);
+            SetAnchored(info.rectTransform, new Vector2(0.08f, 0.70f), new Vector2(0.92f, 0.90f));
 
-            _guestNameInput = SnackUiFactory.CreateInputField(card, "GuestNameInput", "Enter nickname (e.g. Chef Alex)", 34f, 16);
-            SetAnchored(_guestNameInput.GetComponent<RectTransform>(), new Vector2(0.10f, 0.50f), new Vector2(0.90f, 0.64f));
+            _guestNameInput = SnackUiFactory.CreateInputField(card, "GuestNameInput", "Enter nickname (e.g. Chef Alex)", 30f, 16);
+            SetAnchored(_guestNameInput.GetComponent<RectTransform>(), new Vector2(0.10f, 0.48f), new Vector2(0.90f, 0.64f));
 
-            var confirmBtn = SnackUiFactory.CreateCartoonButton(card, "ConfirmGuestBtn", "LET'S PLAY!", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 40f);
-            SetAnchored(confirmBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.26f), new Vector2(0.88f, 0.40f));
+            var confirmBtn = SnackUiFactory.CreateCartoonButton(card, "ConfirmGuestBtn", "LET'S PLAY!",
+                SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 36f);
+            SetAnchored(confirmBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.24f), new Vector2(0.88f, 0.40f));
             confirmBtn.onClick.AddListener(() =>
             {
                 string entered = _guestNameInput != null ? _guestNameInput.text.Trim() : string.Empty;
@@ -175,146 +216,277 @@ namespace SnackAndLadder.UI
                 ShowScreen(AppScreenId.MainLobby);
             });
 
-            var note = SnackUiFactory.CreateText(card, "PrivacyNote", "Saved safely on your device.\nOffline matches never require internet.", 24f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Normal);
-            SetAnchored(note.rectTransform, new Vector2(0.08f, 0.08f), new Vector2(0.92f, 0.20f));
+            var note = SnackUiFactory.CreateText(card, "PrivacyNote", "Saved safely on your device.\nOffline matches never require internet.", 22f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Normal);
+            SetAnchored(note.rectTransform, new Vector2(0.08f, 0.06f), new Vector2(0.92f, 0.19f));
         }
 
-        // Screen 4: Main Lobby (ONE large, obvious Hero PLAY CTA + Profile & Settings top bar + Resume Saved Match)
-        private void BuildMainLobbyPanel(Transform parent)
+        // Screen 4: Main Lobby (ONE Dominant Hero PLAY CTA + Profile Medallion + Settings + Resume)
+        private void BuildMainLobbyPanel(Transform parent, bool landscape)
         {
             RectTransform panel = CreateFullScreenContainer(parent, "Panel_MainLobby", AppScreenId.MainLobby);
 
-            // Top Profile & Settings Bar
-            var topBar = SnackUiFactory.CreatePanel(panel, "TopBar", new Color(0.39f, 0.21f, 0.09f, 0.88f));
-            SetAnchored(topBar, new Vector2(0.05f, 0.89f), new Vector2(0.95f, 0.97f));
+            // Top Profile & Settings Wood Bar
+            var topPlaque = SnackUiFactory.CreateWoodPlaque(panel, "TopBar", new Color(0.45f, 0.24f, 0.11f, 0.96f), 5f, darkWoodFrame: true);
+            SetAnchored(topPlaque.root, new Vector2(0.04f, 0.89f), new Vector2(0.96f, 0.975f));
+            SnackUiFactory.AddGlossStrip(topPlaque.face, 0.12f);
 
-            var profileBtn = SnackUiFactory.CreateCartoonButton(topBar, "ProfileBtn", "", SnackPalette.CreamLight, SnackPalette.CreamWarm, SnackPalette.InkBrown, 26f);
-            SetAnchored(profileBtn.GetComponent<RectTransform>(), new Vector2(0.02f, 0.12f), new Vector2(0.66f, 0.88f));
+            var profileBtn = SnackUiFactory.CreateCartoonButton(topPlaque.face, "ProfileBtn", "",
+                SnackPalette.CreamLight, SnackPalette.CreamWarm, SnackPalette.InkBrown, 24f);
+            SetAnchored(profileBtn.GetComponent<RectTransform>(),
+                new Vector2(0.015f, 0.12f),
+                new Vector2(landscape ? 0.42f : 0.65f, 0.88f));
             profileBtn.onClick.AddListener(() => ShowScreen(AppScreenId.PlayerProfile));
 
-            var avatarGo = new GameObject("Avatar", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            avatarGo.transform.SetParent(profileBtn.transform, false);
-            var avRt = avatarGo.GetComponent<RectTransform>();
-            avRt.anchorMin = new Vector2(0.03f, 0.15f);
-            avRt.anchorMax = new Vector2(0.20f, 0.85f);
-            avRt.offsetMin = Vector2.zero;
-            avRt.offsetMax = Vector2.zero;
-            _lobbyAvatarImage = avatarGo.GetComponent<UnityEngine.UI.Image>();
-            _lobbyAvatarImage.preserveAspect = true;
-            _lobbyAvatarImage.raycastTarget = false;
+            var avSlot = new GameObject("AvatarSlot", typeof(RectTransform));
+            avSlot.transform.SetParent(profileBtn.transform, false);
+            SetAnchored(avSlot.GetComponent<RectTransform>(), new Vector2(0.03f, 0.10f), new Vector2(0.22f, 0.90f));
+            var lobbyMed = SnackUiFactory.CreateAvatarMedallion(avSlot.transform, "LobbyMed", SnackPalette.WarmOrange);
+            SnackUiFactory.StretchFull(lobbyMed.root);
+            _lobbyAvatarDisc = lobbyMed.discImg;
+            _lobbyAvatarImage = lobbyMed.iconImg;
 
-            _lobbyGreetingText = SnackUiFactory.CreateText(profileBtn.transform, "Greeting", "Hi, Snack Fan!", 28f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(_lobbyGreetingText.rectTransform, new Vector2(0.23f, 0.15f), new Vector2(0.96f, 0.85f));
+            _lobbyGreetingText = SnackUiFactory.CreateText(profileBtn.transform, "Greeting", "Hi, Snack Fan!", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(_lobbyGreetingText.rectTransform, new Vector2(0.25f, 0.14f), new Vector2(0.96f, 0.88f));
 
-            var settingsBtn = SnackUiFactory.CreateCartoonButton(topBar, "SettingsBtn", "SETTINGS", SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 26f);
-            SetAnchored(settingsBtn.GetComponent<RectTransform>(), new Vector2(0.69f, 0.12f), new Vector2(0.98f, 0.88f));
+            var settingsBtn = SnackUiFactory.CreateCartoonButton(topPlaque.face, "SettingsBtn", "SETTINGS",
+                SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 24f);
+            SetAnchored(settingsBtn.GetComponent<RectTransform>(),
+                new Vector2(landscape ? 0.80f : 0.68f, 0.12f),
+                new Vector2(0.985f, 0.88f));
             settingsBtn.onClick.AddListener(() => ShowScreen(AppScreenId.Settings));
 
-            // Hero Center Stage (Emblem + Title + 4 Snack Mascots preview)
-            CreateLogoImage(panel, new Vector2(0.5f, 0.70f), new Vector2(400f, 400f));
+            if (landscape)
+            {
+                // Left Showcase Column: Logo + Wood Title Ribbon + 4 Mascot Medallions
+                CreateResponsiveLogo(panel, new Vector2(0.06f, 0.36f), new Vector2(0.46f, 0.85f));
 
-            var titleBanner = SnackUiFactory.CreatePanel(panel, "TitleBanner", SnackPalette.WoodFrame);
-            SetAnchored(titleBanner, new Vector2(0.08f, 0.49f), new Vector2(0.92f, 0.58f));
-            var titleTxt = SnackUiFactory.CreateText(titleBanner, "GameTitle", "THE SNACK & LADDER", 50f, SnackPalette.CreamLight);
-            SnackUiFactory.StretchFull(titleTxt.rectTransform, 10f);
+                var titleBanner = SnackUiFactory.CreateHeaderRibbon(panel, "TitleBanner", "THE SNACK & LADDER",
+                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 36f);
+                SetAnchored(titleBanner, new Vector2(0.04f, 0.24f), new Vector2(0.48f, 0.35f));
 
-            // Showcase row of the 4 snack characters
+                BuildMascotParade(panel, new Vector2(0.05f, 0.05f), new Vector2(0.47f, 0.21f));
+
+                // Right Action Plaque: ONE Hero PLAY Button + Conditional Resume
+                var actionPlaque = SnackUiFactory.CreateWoodPlaque(panel, "HeroActionPlaque", SnackPalette.CreamLight, 10f);
+                SetAnchored(actionPlaque.root, new Vector2(0.51f, 0.12f), new Vector2(0.96f, 0.82f));
+
+                var tagline = SnackUiFactory.CreateText(actionPlaque.face, "HeroTagline",
+                    "Classic 10x10 Snakes & Ladders\nLocal, AI & Online Multiplayer!",
+                    26f, SnackPalette.InkBrown);
+                SetAnchored(tagline.rectTransform, new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.90f));
+
+                var playBtn = SnackUiFactory.CreateCartoonButton(actionPlaque.face, "HeroPlayButton", "PLAY",
+                    SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 62f);
+                SetAnchored(playBtn.GetComponent<RectTransform>(), new Vector2(0.08f, 0.34f), new Vector2(0.92f, 0.63f));
+                playBtn.onClick.AddListener(() => ShowScreen(AppScreenId.ModeSelection));
+
+                _resumeMatchBtn = SnackUiFactory.CreateCartoonButton(actionPlaque.face, "ResumeSavedBtn", "RESUME SAVED MATCH",
+                    SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 28f);
+                SetAnchored(_resumeMatchBtn.GetComponent<RectTransform>(), new Vector2(0.10f, 0.11f), new Vector2(0.90f, 0.27f));
+                _resumeMatchBtn.onClick.AddListener(HandleResumeSavedMatch);
+            }
+            else
+            {
+                // Portrait Stacked Hero Stage
+                CreateResponsiveLogo(panel, new Vector2(0.16f, 0.58f), new Vector2(0.84f, 0.86f));
+
+                var titleBanner = SnackUiFactory.CreateHeaderRibbon(panel, "TitleBanner", "THE SNACK & LADDER",
+                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 42f);
+                SetAnchored(titleBanner, new Vector2(0.06f, 0.485f), new Vector2(0.94f, 0.575f));
+
+                BuildMascotParade(panel, new Vector2(0.07f, 0.355f), new Vector2(0.93f, 0.465f));
+
+                var playBtn = SnackUiFactory.CreateCartoonButton(panel, "HeroPlayButton", "PLAY",
+                    SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 62f);
+                SetAnchored(playBtn.GetComponent<RectTransform>(), new Vector2(0.10f, 0.19f), new Vector2(0.90f, 0.32f));
+                playBtn.onClick.AddListener(() => ShowScreen(AppScreenId.ModeSelection));
+
+                _resumeMatchBtn = SnackUiFactory.CreateCartoonButton(panel, "ResumeSavedBtn", "RESUME SAVED MATCH",
+                    SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 30f);
+                SetAnchored(_resumeMatchBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.08f), new Vector2(0.86f, 0.16f));
+                _resumeMatchBtn.onClick.AddListener(HandleResumeSavedMatch);
+            }
+        }
+
+        private void BuildMascotParade(Transform parent, Vector2 anchorMin, Vector2 anchorMax)
+        {
             var parade = new GameObject("SnackParade", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            parade.transform.SetParent(panel, false);
-            SetAnchored(parade.GetComponent<RectTransform>(), new Vector2(0.10f, 0.36f), new Vector2(0.90f, 0.47f));
+            parade.transform.SetParent(parent, false);
+            SetAnchored(parade.GetComponent<RectTransform>(), anchorMin, anchorMax);
             var hlg = parade.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 18f;
+            hlg.spacing = 14f;
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = true;
             hlg.childControlHeight = true;
+
+            Color[] discColors = { SnackPalette.CoralRed, SnackPalette.SkyBlue, SnackPalette.GoldenYellow, SnackPalette.BrightGreen };
             for (int i = 0; i < 4; i++)
             {
-                var badge = SnackUiFactory.CreatePanel(parade.transform, $"Mascot_{i}", SnackPalette.CreamLight);
-                var imgGo = new GameObject("Img", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-                imgGo.transform.SetParent(badge, false);
-                SnackUiFactory.StretchFull(imgGo.GetComponent<RectTransform>(), 10f);
-                var img = imgGo.GetComponent<UnityEngine.UI.Image>();
-                img.preserveAspect = true;
-                img.raycastTarget = false;
+                var slot = new GameObject($"MascotSlot_{i}", typeof(RectTransform));
+                slot.transform.SetParent(parade.transform, false);
+                Color col = (i < characters.Count && characters[i] != null) ? characters[i].PrimaryColor : discColors[i];
+                var med = SnackUiFactory.CreateAvatarMedallion(slot.transform, $"Mascot_{i}", Color.Lerp(col, Color.white, 0.22f));
+                SnackUiFactory.StretchFull(med.root);
                 if (i < characters.Count && characters[i] != null)
                 {
-                    img.sprite = characters[i].TokenSprite != null ? characters[i].TokenSprite : characters[i].PortraitSprite;
+                    med.iconImg.sprite = characters[i].TokenSprite != null ? characters[i].TokenSprite : characters[i].PortraitSprite;
+                    med.iconImg.color = Color.white;
                 }
             }
-
-            // ONE Dominant Hero PLAY Button (Law 2 & Section 10)
-            var playBtn = SnackUiFactory.CreateCartoonButton(panel, "HeroPlayButton", "PLAY", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 62f);
-            SetAnchored(playBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.19f), new Vector2(0.88f, 0.32f));
-            playBtn.onClick.AddListener(() => ShowScreen(AppScreenId.ModeSelection));
-
-            // Conditional Resume Saved Game Button (only shown when a valid unfinished offline match exists)
-            _resumeMatchBtn = SnackUiFactory.CreateCartoonButton(panel, "ResumeSavedBtn", "RESUME SAVED MATCH", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 32f);
-            SetAnchored(_resumeMatchBtn.GetComponent<RectTransform>(), new Vector2(0.16f, 0.08f), new Vector2(0.84f, 0.16f));
-            _resumeMatchBtn.onClick.AddListener(HandleResumeSavedMatch);
         }
 
-        // Screen 5: Game Mode Selection (Local Multiplayer, Play vs AI, Online Multiplayer)
-        private void BuildModeSelectionPanel(Transform parent)
+        // Screen 5: Game Mode Selection (Rich Illustrated Mascot Mode Cards!)
+        private void BuildModeSelectionPanel(Transform parent, bool landscape)
         {
             RectTransform panel = CreateFullScreenContainer(parent, "Panel_ModeSelection", AppScreenId.ModeSelection);
-            BuildTopHeader(panel, "CHOOSE MODE", () => ShowScreen(AppScreenId.MainLobby));
+            BuildTopHeader(panel, "CHOOSE MODE", landscape, () => ShowScreen(AppScreenId.MainLobby));
 
-            var stack = new GameObject("ModeCards", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            var stack = new GameObject("ModeCards", typeof(RectTransform));
             stack.transform.SetParent(panel, false);
-            SetAnchored(stack.GetComponent<RectTransform>(), new Vector2(0.08f, 0.14f), new Vector2(0.92f, 0.84f));
-            var vlg = stack.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 28f;
-            vlg.childControlWidth = true;
-            vlg.childControlHeight = true;
-            vlg.childForceExpandWidth = true;
-            vlg.childForceExpandHeight = true;
+            SetAnchored(stack.GetComponent<RectTransform>(),
+                landscape ? new Vector2(0.04f, 0.08f) : new Vector2(0.06f, 0.10f),
+                landscape ? new Vector2(0.96f, 0.85f) : new Vector2(0.94f, 0.86f));
 
-            CreateModeCard(stack.transform, "LOCAL MULTIPLAYER", "2-4 Players on One Device\nNo Internet Needed",
+            if (landscape)
+            {
+                var hlg = stack.AddComponent<HorizontalLayoutGroup>();
+                hlg.spacing = 24f;
+                hlg.childControlWidth = true;
+                hlg.childControlHeight = true;
+                hlg.childForceExpandWidth = true;
+                hlg.childForceExpandHeight = true;
+            }
+            else
+            {
+                var vlg = stack.AddComponent<VerticalLayoutGroup>();
+                vlg.spacing = 24f;
+                vlg.childControlWidth = true;
+                vlg.childControlHeight = true;
+                vlg.childForceExpandWidth = true;
+                vlg.childForceExpandHeight = true;
+            }
+
+            CreateIllustratedModeCard(stack.transform, landscape, 0,
+                "LOCAL MULTIPLAYER", "2-4 Players on One Device\nNo Internet Needed", "PASS & PLAY",
                 SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark,
                 () => GameManager.Instance.LoadCharacterSelection(GameModeType.LocalMultiplayer));
 
-            CreateModeCard(stack.transform, "PLAY AGAINST AI", "Challenge Easy, Medium or Hard\nSnack Bots Offline",
+            CreateIllustratedModeCard(stack.transform, landscape, 3,
+                "PLAY AGAINST AI", "Challenge Easy, Medium\nor Hard Snack Bots", "SOLO VS BOTS",
                 SnackPalette.BrightGreen, SnackPalette.BrightGreenDark,
                 () => GameManager.Instance.LoadCharacterSelection(GameModeType.PlayAgainstAI));
 
-            CreateModeCard(stack.transform, "ONLINE MULTIPLAYER", "Private Room Code, Invite Friends\nor Quick Random Match",
+            CreateIllustratedModeCard(stack.transform, landscape, 1,
+                "ONLINE MULTIPLAYER", "Room Code, Invite Friends\nor Quick Match", "ONLINE PLAY",
                 SnackPalette.SkyBlue, SnackPalette.SkyBlueDark,
                 () => GameManager.Instance.LoadOnlineLobby());
         }
 
+        private void CreateIllustratedModeCard(
+            Transform parent,
+            bool landscape,
+            int mascotIndex,
+            string title,
+            string desc,
+            string badgeText,
+            Color fill,
+            Color dark,
+            Action onClick)
+        {
+            var btn = SnackUiFactory.CreateCartoonButton(parent, $"Mode_{title}", "", fill, dark, Color.white, 30f);
+            var label = btn.GetComponentInChildren<TextMeshProUGUI>();
+            if (label != null) label.text = string.Empty;
+
+            Transform face = btn.transform.Find("Face");
+            Sprite art = (mascotIndex < characters.Count && characters[mascotIndex] != null)
+                ? (characters[mascotIndex].TokenSprite != null ? characters[mascotIndex].TokenSprite : characters[mascotIndex].PortraitSprite)
+                : null;
+
+            if (landscape)
+            {
+                // Tall card with Cream Showcase Alcove on top, Bold Title + Description + Pill CTA below
+                var alcove = SnackUiFactory.CreatePanel(face, "ArtAlcove", SnackPalette.CreamLight);
+                SetAnchored(alcove, new Vector2(0.08f, 0.48f), new Vector2(0.92f, 0.93f));
+                var medSlot = new GameObject("MedSlot", typeof(RectTransform));
+                medSlot.transform.SetParent(alcove, false);
+                SetAnchored(medSlot.GetComponent<RectTransform>(), new Vector2(0.10f, 0.08f), new Vector2(0.90f, 0.92f));
+                var med = SnackUiFactory.CreateAvatarMedallion(medSlot.transform, "ModeMed", Color.Lerp(fill, Color.white, 0.30f));
+                SnackUiFactory.StretchFull(med.root);
+                if (art != null) { med.iconImg.sprite = art; med.iconImg.color = Color.white; }
+
+                var titleTxt = SnackUiFactory.CreateText(face, "CardTitle", title, 28f, Color.white);
+                SetAnchored(titleTxt.rectTransform, new Vector2(0.06f, 0.34f), new Vector2(0.94f, 0.46f));
+
+                var descTxt = SnackUiFactory.CreateText(face, "CardDesc", desc, 20f, SnackPalette.CreamLight, TextAlignmentOptions.Center, FontStyles.Normal);
+                SetAnchored(descTxt.rectTransform, new Vector2(0.08f, 0.17f), new Vector2(0.92f, 0.33f));
+
+                var ctaPill = SnackUiFactory.CreateBadgePill(face, "CtaPill", badgeText, Color.white, dark, 18f);
+                SetAnchored(ctaPill.root, new Vector2(0.16f, 0.045f), new Vector2(0.84f, 0.145f));
+            }
+            else
+            {
+                // Wide Portrait Card: Circular Medallion Left + Title & Desc Right
+                var medSlot = new GameObject("MedSlot", typeof(RectTransform));
+                medSlot.transform.SetParent(face, false);
+                SetAnchored(medSlot.GetComponent<RectTransform>(), new Vector2(0.04f, 0.14f), new Vector2(0.30f, 0.86f));
+                var med = SnackUiFactory.CreateAvatarMedallion(medSlot.transform, "ModeMed", SnackPalette.CreamLight);
+                SnackUiFactory.StretchFull(med.root);
+                if (art != null) { med.iconImg.sprite = art; med.iconImg.color = Color.white; }
+
+                var titleTxt = SnackUiFactory.CreateText(face, "CardTitle", title, 34f, Color.white, TextAlignmentOptions.MidlineLeft);
+                SetAnchored(titleTxt.rectTransform, new Vector2(0.33f, 0.56f), new Vector2(0.95f, 0.88f));
+
+                var descTxt = SnackUiFactory.CreateText(face, "CardDesc", desc, 23f, SnackPalette.CreamLight, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+                SetAnchored(descTxt.rectTransform, new Vector2(0.33f, 0.14f), new Vector2(0.95f, 0.54f));
+            }
+
+            btn.onClick.AddListener(() => onClick?.Invoke());
+        }
+
         // Screen 14: Player Profile
-        private void BuildProfilePanel(Transform parent)
+        private void BuildProfilePanel(Transform parent, bool landscape)
         {
             RectTransform panel = CreateFullScreenContainer(parent, "Panel_Profile", AppScreenId.PlayerProfile);
-            BuildTopHeader(panel, "PLAYER PROFILE", () => ShowScreen(AppScreenId.MainLobby));
+            BuildTopHeader(panel, "PLAYER PROFILE", landscape, () => ShowScreen(AppScreenId.MainLobby));
 
-            var card = SnackUiFactory.CreatePanel(panel, "ProfileCard", new Color(1f, 0.97f, 0.90f, 0.96f));
-            SetAnchored(card, new Vector2(0.07f, 0.10f), new Vector2(0.93f, 0.85f));
+            var plaque = SnackUiFactory.CreateWoodPlaque(panel, "ProfileCard", SnackPalette.CreamLight, 10f);
+            SetAnchored(plaque.root,
+                landscape ? new Vector2(0.10f, 0.06f) : new Vector2(0.05f, 0.06f),
+                landscape ? new Vector2(0.90f, 0.865f) : new Vector2(0.95f, 0.875f));
+            RectTransform card = plaque.face;
 
-            var avatarHolder = SnackUiFactory.CreatePanel(card, "AvatarHolder", SnackPalette.CreamWarm);
-            SetAnchored(avatarHolder, new Vector2(0.32f, 0.72f), new Vector2(0.68f, 0.94f));
-            var avGo = new GameObject("AvatarImg", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            avGo.transform.SetParent(avatarHolder, false);
-            SnackUiFactory.StretchFull(avGo.GetComponent<RectTransform>(), 12f);
-            _profileAvatarPreview = avGo.GetComponent<UnityEngine.UI.Image>();
-            _profileAvatarPreview.preserveAspect = true;
-            _profileAvatarPreview.raycastTarget = false;
+            var avSlot = new GameObject("ProfileAvSlot", typeof(RectTransform));
+            avSlot.transform.SetParent(card, false);
+            SetAnchored(avSlot.GetComponent<RectTransform>(),
+                landscape ? new Vector2(0.05f, 0.42f) : new Vector2(0.28f, 0.72f),
+                landscape ? new Vector2(0.36f, 0.92f) : new Vector2(0.72f, 0.95f));
+            var profMed = SnackUiFactory.CreateAvatarMedallion(avSlot.transform, "ProfileMed", SnackPalette.WarmOrange);
+            SnackUiFactory.StretchFull(profMed.root);
+            _profileAvatarDisc = profMed.discImg;
+            _profileAvatarPreview = profMed.iconImg;
 
-            // Favorite Snack Picker Row (4 clean segmented buttons — zero duplicates!)
             var picker = new GameObject("AvatarPicker", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             picker.transform.SetParent(card, false);
-            SetAnchored(picker.GetComponent<RectTransform>(), new Vector2(0.06f, 0.59f), new Vector2(0.94f, 0.69f));
+            SetAnchored(picker.GetComponent<RectTransform>(),
+                landscape ? new Vector2(0.04f, 0.24f) : new Vector2(0.05f, 0.59f),
+                landscape ? new Vector2(0.38f, 0.37f) : new Vector2(0.95f, 0.69f));
             var phlg = picker.GetComponent<HorizontalLayoutGroup>();
-            phlg.spacing = 12f;
+            phlg.spacing = 8f;
             phlg.childControlWidth = true;
             phlg.childControlHeight = true;
+
             string[] shortNames = { "Burger", "Donut", "Fries", "Pizza" };
             Color[] colors = { SnackPalette.CoralRed, SnackPalette.SkyBlue, SnackPalette.GoldenYellow, SnackPalette.BrightGreen };
             Color[] darks = { SnackPalette.CoralRedDark, SnackPalette.SkyBlueDark, SnackPalette.GoldenYellowDark, SnackPalette.BrightGreenDark };
             for (int i = 0; i < 4; i++)
             {
                 int captured = i;
-                var pickBtn = SnackUiFactory.CreateCartoonButton(picker.transform, $"Pick_{shortNames[i]}", shortNames[i], colors[i], darks[i], Color.white, 24f);
+                Color txtColor = (i == 2) ? SnackPalette.InkBrown : Color.white;
+                var pickBtn = SnackUiFactory.CreateCartoonButton(picker.transform, $"Pick_{shortNames[i]}", shortNames[i], colors[i], darks[i], txtColor, 20f);
+                var glow = SnackUiFactory.CreatePanel(pickBtn.transform, "PickGlow", SnackPalette.InkBrown);
+                SnackUiFactory.StretchFull(glow, -4f);
+                glow.SetAsFirstSibling();
+                _profilePickGlows[i] = glow.GetComponent<UnityEngine.UI.Image>();
                 pickBtn.onClick.AddListener(() =>
                 {
                     _selectedProfileAvatarIndex = captured;
@@ -322,33 +494,42 @@ namespace SnackAndLadder.UI
                 });
             }
 
-            _profileNameInput = SnackUiFactory.CreateInputField(card, "ProfileNameInput", "Your Nickname", 32f, 16);
-            SetAnchored(_profileNameInput.GetComponent<RectTransform>(), new Vector2(0.08f, 0.45f), new Vector2(0.92f, 0.55f));
+            _profileNameInput = SnackUiFactory.CreateInputField(card, "ProfileNameInput", "Your Nickname", 28f, 16);
+            SetAnchored(_profileNameInput.GetComponent<RectTransform>(),
+                landscape ? new Vector2(0.42f, 0.74f) : new Vector2(0.06f, 0.45f),
+                landscape ? new Vector2(0.95f, 0.90f) : new Vector2(0.94f, 0.555f));
 
             var statsPanel = SnackUiFactory.CreatePanel(card, "StatsBox", SnackPalette.CreamWarm);
-            SetAnchored(statsPanel, new Vector2(0.08f, 0.21f), new Vector2(0.92f, 0.41f));
-            _profileStatsText = SnackUiFactory.CreateText(statsPanel, "StatsLabel", "Matches Played: 0\nWins: 0\nLadders Climbed: 0", 28f, SnackPalette.InkBrown);
-            SnackUiFactory.StretchFull(_profileStatsText.rectTransform, 18f);
+            SetAnchored(statsPanel,
+                landscape ? new Vector2(0.42f, 0.28f) : new Vector2(0.06f, 0.21f),
+                landscape ? new Vector2(0.95f, 0.69f) : new Vector2(0.94f, 0.42f));
+            _profileStatsText = SnackUiFactory.CreateText(statsPanel, "StatsLabel", "Matches Played: 0\nWins: 0\nLadders Climbed: 0", 26f, SnackPalette.InkBrown);
+            SnackUiFactory.StretchFull(_profileStatsText.rectTransform, 16f);
 
-            var saveBtn = SnackUiFactory.CreateCartoonButton(card, "SaveProfileBtn", "SAVE PROFILE", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 36f);
-            SetAnchored(saveBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.05f), new Vector2(0.86f, 0.16f));
+            var saveBtn = SnackUiFactory.CreateCartoonButton(card, "SaveProfileBtn", "SAVE PROFILE",
+                SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 32f);
+            SetAnchored(saveBtn.GetComponent<RectTransform>(),
+                landscape ? new Vector2(0.42f, 0.06f) : new Vector2(0.12f, 0.05f),
+                landscape ? new Vector2(0.95f, 0.22f) : new Vector2(0.88f, 0.165f));
             saveBtn.onClick.AddListener(HandleSaveProfile);
         }
 
         // Screen 15: Settings
-        private void BuildSettingsPanel(Transform parent)
+        private void BuildSettingsPanel(Transform parent, bool landscape)
         {
             RectTransform panel = CreateFullScreenContainer(parent, "Panel_Settings", AppScreenId.Settings);
-            BuildTopHeader(panel, "SETTINGS", () => ShowScreen(AppScreenId.MainLobby));
+            BuildTopHeader(panel, "SETTINGS", landscape, () => ShowScreen(AppScreenId.MainLobby));
 
-            var card = SnackUiFactory.CreatePanel(panel, "SettingsCard", new Color(1f, 0.97f, 0.90f, 0.96f));
-            SetAnchored(card, new Vector2(0.07f, 0.10f), new Vector2(0.93f, 0.85f));
+            var plaque = SnackUiFactory.CreateWoodPlaque(panel, "SettingsCard", SnackPalette.CreamLight, 10f);
+            SetAnchored(plaque.root,
+                landscape ? new Vector2(0.16f, 0.06f) : new Vector2(0.05f, 0.06f),
+                landscape ? new Vector2(0.84f, 0.865f) : new Vector2(0.95f, 0.875f));
+            RectTransform card = plaque.face;
 
-            // Music Slider + Mute Toggle
-            var musicLbl = SnackUiFactory.CreateText(card, "MusicLbl", "MUSIC VOLUME", 28f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(musicLbl.rectTransform, new Vector2(0.08f, 0.84f), new Vector2(0.60f, 0.91f));
-            var musicMuteBtn = SnackUiFactory.CreateCartoonButton(card, "MusicMuteBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 24f);
-            SetAnchored(musicMuteBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.84f), new Vector2(0.92f, 0.91f));
+            var musicLbl = SnackUiFactory.CreateText(card, "MusicLbl", "MUSIC VOLUME", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(musicLbl.rectTransform, new Vector2(0.06f, 0.84f), new Vector2(0.60f, 0.92f));
+            var musicMuteBtn = SnackUiFactory.CreateCartoonButton(card, "MusicMuteBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 22f);
+            SetAnchored(musicMuteBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.84f), new Vector2(0.94f, 0.92f));
             _musicToggleLabel = musicMuteBtn.GetComponentInChildren<TextMeshProUGUI>();
             musicMuteBtn.onClick.AddListener(() =>
             {
@@ -358,14 +539,13 @@ namespace SnackAndLadder.UI
             });
 
             _musicSlider = SnackUiFactory.CreateSlider(card, "MusicSlider", SnackPalette.WarmOrange);
-            SetAnchored(_musicSlider.GetComponent<RectTransform>(), new Vector2(0.08f, 0.76f), new Vector2(0.92f, 0.82f));
+            SetAnchored(_musicSlider.GetComponent<RectTransform>(), new Vector2(0.06f, 0.75f), new Vector2(0.94f, 0.82f));
             _musicSlider.onValueChanged.AddListener(v => SettingsManager.Instance?.SetMusicVolume(v));
 
-            // SFX Slider + Mute Toggle
-            var sfxLbl = SnackUiFactory.CreateText(card, "SfxLbl", "SOUND EFFECTS", 28f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(sfxLbl.rectTransform, new Vector2(0.08f, 0.64f), new Vector2(0.60f, 0.71f));
-            var sfxMuteBtn = SnackUiFactory.CreateCartoonButton(card, "SfxMuteBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 24f);
-            SetAnchored(sfxMuteBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.64f), new Vector2(0.92f, 0.71f));
+            var sfxLbl = SnackUiFactory.CreateText(card, "SfxLbl", "SOUND EFFECTS", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(sfxLbl.rectTransform, new Vector2(0.06f, 0.63f), new Vector2(0.60f, 0.71f));
+            var sfxMuteBtn = SnackUiFactory.CreateCartoonButton(card, "SfxMuteBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 22f);
+            SetAnchored(sfxMuteBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.63f), new Vector2(0.94f, 0.71f));
             _sfxToggleLabel = sfxMuteBtn.GetComponentInChildren<TextMeshProUGUI>();
             sfxMuteBtn.onClick.AddListener(() =>
             {
@@ -375,14 +555,13 @@ namespace SnackAndLadder.UI
             });
 
             _sfxSlider = SnackUiFactory.CreateSlider(card, "SfxSlider", SnackPalette.SkyBlue);
-            SetAnchored(_sfxSlider.GetComponent<RectTransform>(), new Vector2(0.08f, 0.56f), new Vector2(0.92f, 0.62f));
+            SetAnchored(_sfxSlider.GetComponent<RectTransform>(), new Vector2(0.06f, 0.54f), new Vector2(0.94f, 0.61f));
             _sfxSlider.onValueChanged.AddListener(v => SettingsManager.Instance?.SetSfxVolume(v));
 
-            // Haptics Toggle
-            var hapLbl = SnackUiFactory.CreateText(card, "HapLbl", "VIBRATION", 28f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(hapLbl.rectTransform, new Vector2(0.08f, 0.42f), new Vector2(0.60f, 0.50f));
-            var hapBtn = SnackUiFactory.CreateCartoonButton(card, "HapBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 26f);
-            SetAnchored(hapBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.42f), new Vector2(0.92f, 0.50f));
+            var hapLbl = SnackUiFactory.CreateText(card, "HapLbl", "VIBRATION", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(hapLbl.rectTransform, new Vector2(0.06f, 0.40f), new Vector2(0.60f, 0.49f));
+            var hapBtn = SnackUiFactory.CreateCartoonButton(card, "HapBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 24f);
+            SetAnchored(hapBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.40f), new Vector2(0.94f, 0.49f));
             _hapticsToggleLabel = hapBtn.GetComponentInChildren<TextMeshProUGUI>();
             hapBtn.onClick.AddListener(() =>
             {
@@ -391,11 +570,10 @@ namespace SnackAndLadder.UI
                 RefreshSettingsState();
             });
 
-            // Animation Speed Toggle
-            var spdLbl = SnackUiFactory.CreateText(card, "SpdLbl", "GAME SPEED", 28f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(spdLbl.rectTransform, new Vector2(0.08f, 0.28f), new Vector2(0.60f, 0.36f));
-            var spdBtn = SnackUiFactory.CreateCartoonButton(card, "SpdBtn", "NORMAL", SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 26f);
-            SetAnchored(spdBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.28f), new Vector2(0.92f, 0.36f));
+            var spdLbl = SnackUiFactory.CreateText(card, "SpdLbl", "GAME SPEED", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(spdLbl.rectTransform, new Vector2(0.06f, 0.25f), new Vector2(0.60f, 0.34f));
+            var spdBtn = SnackUiFactory.CreateCartoonButton(card, "SpdBtn", "NORMAL", SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 24f);
+            SetAnchored(spdBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.25f), new Vector2(0.94f, 0.34f));
             _speedToggleLabel = spdBtn.GetComponentInChildren<TextMeshProUGUI>();
             spdBtn.onClick.AddListener(() =>
             {
@@ -404,9 +582,9 @@ namespace SnackAndLadder.UI
                 RefreshSettingsState();
             });
 
-            // Clear Saved Match Button
-            var clearSaveBtn = SnackUiFactory.CreateCartoonButton(card, "ClearSaveBtn", "CLEAR SAVED MATCH", SnackPalette.CoralRed, SnackPalette.CoralRedDark, Color.white, 28f);
-            SetAnchored(clearSaveBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.08f), new Vector2(0.86f, 0.18f));
+            var clearSaveBtn = SnackUiFactory.CreateCartoonButton(card, "ClearSaveBtn", "CLEAR SAVED MATCH",
+                SnackPalette.CoralRed, SnackPalette.CoralRedDark, Color.white, 26f);
+            SetAnchored(clearSaveBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.06f), new Vector2(0.86f, 0.18f));
             clearSaveBtn.onClick.AddListener(() =>
             {
                 SaveManager.Instance?.ClearSavedMatch();
@@ -414,31 +592,23 @@ namespace SnackAndLadder.UI
             });
         }
 
-        private void CreateModeCard(Transform parent, string title, string desc, Color fill, Color dark, Action onClick)
+        private void BuildTopHeader(Transform parent, string title, bool landscape, Action onBack)
         {
-            var btn = SnackUiFactory.CreateCartoonButton(parent, $"Mode_{title}", "", fill, dark, Color.white, 34f);
-            var label = btn.GetComponentInChildren<TextMeshProUGUI>();
-            if (label != null) label.text = string.Empty;
+            var barPlaque = SnackUiFactory.CreateWoodPlaque(parent, "HeaderBar", new Color(0.45f, 0.24f, 0.11f, 0.96f), 5f, darkWoodFrame: true);
+            SetAnchored(barPlaque.root, new Vector2(0.04f, 0.89f), new Vector2(0.96f, 0.975f));
+            SnackUiFactory.AddGlossStrip(barPlaque.face, 0.12f);
 
-            Transform face = btn.transform.Find("Face");
-            var titleTxt = SnackUiFactory.CreateText(face, "CardTitle", title, 40f, Color.white);
-            SetAnchored(titleTxt.rectTransform, new Vector2(0.06f, 0.50f), new Vector2(0.94f, 0.88f));
-            var descTxt = SnackUiFactory.CreateText(face, "CardDesc", desc, 26f, SnackPalette.CreamLight, TextAlignmentOptions.Center, FontStyles.Normal);
-            SetAnchored(descTxt.rectTransform, new Vector2(0.06f, 0.12f), new Vector2(0.94f, 0.50f));
-            btn.onClick.AddListener(() => onClick?.Invoke());
-        }
-
-        private void BuildTopHeader(Transform parent, string title, Action onBack)
-        {
-            var bar = SnackUiFactory.CreatePanel(parent, "HeaderBar", new Color(0.39f, 0.21f, 0.09f, 0.90f));
-            SetAnchored(bar, new Vector2(0.05f, 0.89f), new Vector2(0.95f, 0.97f));
-
-            var backBtn = SnackUiFactory.CreateCartoonButton(bar, "BackBtn", "< BACK", SnackPalette.CreamLight, SnackPalette.CreamWarm, SnackPalette.InkBrown, 26f);
-            SetAnchored(backBtn.GetComponent<RectTransform>(), new Vector2(0.03f, 0.14f), new Vector2(0.28f, 0.86f));
+            var backBtn = SnackUiFactory.CreateCartoonButton(barPlaque.face, "BackBtn", "< BACK",
+                SnackPalette.CreamLight, SnackPalette.CreamWarm, SnackPalette.InkBrown, landscape ? 22f : 24f);
+            SetAnchored(backBtn.GetComponent<RectTransform>(),
+                new Vector2(0.015f, 0.13f),
+                new Vector2(landscape ? 0.17f : 0.28f, 0.87f));
             backBtn.onClick.AddListener(() => onBack?.Invoke());
 
-            var hdr = SnackUiFactory.CreateText(bar, "HeaderTitle", title, 36f, SnackPalette.CreamLight);
-            SetAnchored(hdr.rectTransform, new Vector2(0.30f, 0.10f), new Vector2(0.96f, 0.90f));
+            var hdr = SnackUiFactory.CreateText(barPlaque.face, "HeaderTitle", title, landscape ? 32f : 34f, SnackPalette.GoldenYellow);
+            SetAnchored(hdr.rectTransform,
+                new Vector2(landscape ? 0.20f : 0.30f, 0.08f),
+                new Vector2(landscape ? 0.80f : 0.96f, 0.92f));
         }
 
         private RectTransform CreateFullScreenContainer(Transform parent, string name, AppScreenId screenId)
@@ -451,15 +621,12 @@ namespace SnackAndLadder.UI
             return rt;
         }
 
-        private UnityEngine.UI.Image CreateLogoImage(Transform parent, Vector2 anchorPos, Vector2 size)
+        private UnityEngine.UI.Image CreateResponsiveLogo(Transform parent, Vector2 anchorMin, Vector2 anchorMax)
         {
             var go = new GameObject("LogoEmblem", typeof(RectTransform), typeof(UnityEngine.UI.Image));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = anchorPos;
-            rt.anchorMax = anchorPos;
-            rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.sizeDelta = size;
+            SetAnchored(rt, anchorMin, anchorMax);
             var img = go.GetComponent<UnityEngine.UI.Image>();
             img.sprite = logoSprite;
             img.preserveAspect = true;
@@ -475,6 +642,8 @@ namespace SnackAndLadder.UI
             {
                 int idx = Mathf.Clamp(profile.FavoriteCharacterId, 0, characters.Count - 1);
                 _lobbyAvatarImage.sprite = characters[idx].TokenSprite != null ? characters[idx].TokenSprite : characters[idx].PortraitSprite;
+                _lobbyAvatarImage.color = Color.white;
+                if (_lobbyAvatarDisc != null) _lobbyAvatarDisc.color = Color.Lerp(characters[idx].PrimaryColor, Color.white, 0.28f);
             }
             if (_resumeMatchBtn != null)
             {
@@ -510,6 +679,12 @@ namespace SnackAndLadder.UI
             if (_profileAvatarPreview == null || characters.Count == 0) return;
             int idx = Mathf.Clamp(_selectedProfileAvatarIndex, 0, characters.Count - 1);
             _profileAvatarPreview.sprite = characters[idx].TokenSprite != null ? characters[idx].TokenSprite : characters[idx].PortraitSprite;
+            _profileAvatarPreview.color = Color.white;
+            if (_profileAvatarDisc != null) _profileAvatarDisc.color = Color.Lerp(characters[idx].PrimaryColor, Color.white, 0.25f);
+            for (int i = 0; i < _profilePickGlows.Length; i++)
+            {
+                if (_profilePickGlows[i] != null) _profilePickGlows[i].enabled = (i == idx);
+            }
         }
 
         private void RefreshSettingsState()
