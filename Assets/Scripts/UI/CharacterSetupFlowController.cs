@@ -501,7 +501,8 @@ namespace SnackAndLadder.UI
                     Color.white, 21f);
                 SetAnchored(roleBtn.GetComponent<RectTransform>(), new Vector2(0.72f, 0.14f), new Vector2(0.975f, 0.86f));
                 _roleLabels[i] = roleBtn.GetComponentInChildren<TextMeshProUGUI>();
-                _roleShadowImages[i] = roleBtn.GetComponent<UnityEngine.UI.Image>();
+                Transform rExtrude = roleBtn.transform.Find("ExtrudeBase");
+                _roleShadowImages[i] = rExtrude != null ? rExtrude.GetComponent<UnityEngine.UI.Image>() : roleBtn.GetComponent<UnityEngine.UI.Image>();
                 Transform rFace = roleBtn.transform.Find("Face");
                 _roleFaceImages[i] = rFace != null ? rFace.GetComponent<UnityEngine.UI.Image>() : null;
                 if (i == 0)

@@ -20,6 +20,7 @@ namespace SnackAndLadder.UI
         [Header("Art References")]
         [SerializeField] private Sprite backdropSprite;
         [SerializeField] private Sprite logoSprite;
+        [SerializeField] private Sprite titleLogoSprite;
         [SerializeField] private List<CharacterConfigSO> characters = new List<CharacterConfigSO>();
 
         private readonly Dictionary<AppScreenId, GameObject> _panels = new Dictionary<AppScreenId, GameObject>();
@@ -49,10 +50,11 @@ namespace SnackAndLadder.UI
 
         public AppScreenId CurrentScreen => _currentScreen;
 
-        public void SetArtReferences(Sprite backdrop, Sprite logo, List<CharacterConfigSO> charCatalog)
+        public void SetArtReferences(Sprite backdrop, Sprite logo, List<CharacterConfigSO> charCatalog, Sprite titleWordmark = null)
         {
             backdropSprite = backdrop;
             logoSprite = logo;
+            titleLogoSprite = titleWordmark;
             characters = charCatalog ?? new List<CharacterConfigSO>();
         }
 
@@ -147,20 +149,19 @@ namespace SnackAndLadder.UI
             RectTransform card = plaque.face;
 
             CreateResponsiveLogo(card,
-                landscape ? new Vector2(0.06f, 0.22f) : new Vector2(0.20f, 0.56f),
-                landscape ? new Vector2(0.44f, 0.86f) : new Vector2(0.80f, 0.93f));
+                landscape ? new Vector2(0.05f, 0.18f) : new Vector2(0.22f, 0.62f),
+                landscape ? new Vector2(0.43f, 0.86f) : new Vector2(0.78f, 0.94f));
 
-            var title = SnackUiFactory.CreateText(card, "Title", SnackPalette.GameTitleTwoLine, landscape ? 40f : 44f, SnackPalette.InkBrown);
-            SetAnchored(title.rectTransform,
-                landscape ? new Vector2(0.45f, 0.65f) : new Vector2(0.06f, 0.42f),
-                landscape ? new Vector2(0.96f, 0.88f) : new Vector2(0.94f, 0.56f));
+            CreateTitleWordmark(card,
+                landscape ? new Vector2(0.44f, 0.59f) : new Vector2(0.05f, 0.40f),
+                landscape ? new Vector2(0.97f, 0.92f) : new Vector2(0.95f, 0.62f));
 
             var sub = SnackUiFactory.CreateText(card, "Subtitle",
                 "Roll the dice, climb crisp ladders,\nand race your favorite snacks to 100!",
-                landscape ? 23f : 26f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Normal);
+                landscape ? 22f : 25f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Bold);
             SetAnchored(sub.rectTransform,
-                landscape ? new Vector2(0.46f, 0.44f) : new Vector2(0.08f, 0.29f),
-                landscape ? new Vector2(0.95f, 0.63f) : new Vector2(0.92f, 0.41f));
+                landscape ? new Vector2(0.46f, 0.43f) : new Vector2(0.08f, 0.29f),
+                landscape ? new Vector2(0.95f, 0.59f) : new Vector2(0.92f, 0.40f));
 
             var guestBtn = SnackUiFactory.CreateCartoonButton(card, "ContinueGuestBtn", "PLAY AS GUEST",
                 SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, landscape ? 32f : 36f);
@@ -257,14 +258,12 @@ namespace SnackAndLadder.UI
 
             if (landscape)
             {
-                // Left Showcase Column: Logo + Wood Title Ribbon + 4 Mascot Medallions
-                CreateResponsiveLogo(panel, new Vector2(0.07f, 0.39f), new Vector2(0.45f, 0.855f));
+                // Left Showcase Column: Logo + Bespoke 2.5D Game Title Wordmark + 4 Mascot Medallions
+                CreateResponsiveLogo(panel, new Vector2(0.09f, 0.45f), new Vector2(0.43f, 0.865f));
 
-                var titleBanner = SnackUiFactory.CreateHeaderRibbon(panel, "TitleBanner", SnackPalette.GameTitleTwoLine,
-                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 30f);
-                SetAnchored(titleBanner, new Vector2(0.04f, 0.225f), new Vector2(0.48f, 0.370f));
+                CreateTitleWordmark(panel, new Vector2(0.025f, 0.205f), new Vector2(0.495f, 0.455f));
 
-                BuildMascotParade(panel, new Vector2(0.05f, 0.045f), new Vector2(0.47f, 0.205f));
+                BuildMascotParade(panel, new Vector2(0.05f, 0.04f), new Vector2(0.47f, 0.195f));
 
                 // Right Action Plaque: ONE Hero PLAY Button + Conditional Resume
                 var actionPlaque = SnackUiFactory.CreateWoodPlaque(panel, "HeroActionPlaque", SnackPalette.CreamLight, 10f);
@@ -288,11 +287,9 @@ namespace SnackAndLadder.UI
             else
             {
                 // Portrait Stacked Hero Stage
-                CreateResponsiveLogo(panel, new Vector2(0.18f, 0.60f), new Vector2(0.82f, 0.865f));
+                CreateResponsiveLogo(panel, new Vector2(0.22f, 0.645f), new Vector2(0.78f, 0.875f));
 
-                var titleBanner = SnackUiFactory.CreateHeaderRibbon(panel, "TitleBanner", SnackPalette.GameTitleTwoLine,
-                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 36f);
-                SetAnchored(titleBanner, new Vector2(0.05f, 0.475f), new Vector2(0.95f, 0.590f));
+                CreateTitleWordmark(panel, new Vector2(0.04f, 0.465f), new Vector2(0.96f, 0.645f));
 
                 BuildMascotParade(panel, new Vector2(0.07f, 0.355f), new Vector2(0.93f, 0.465f));
 
@@ -634,6 +631,27 @@ namespace SnackAndLadder.UI
             return img;
         }
 
+        private void CreateTitleWordmark(Transform parent, Vector2 anchorMin, Vector2 anchorMax)
+        {
+            if (titleLogoSprite != null)
+            {
+                var go = new GameObject("GameTitleLogo", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+                go.transform.SetParent(parent, false);
+                SetAnchored(go.GetComponent<RectTransform>(), anchorMin, anchorMax);
+                var img = go.GetComponent<UnityEngine.UI.Image>();
+                img.sprite = titleLogoSprite;
+                img.preserveAspect = true;
+                img.color = Color.white;
+                img.raycastTarget = false;
+            }
+            else
+            {
+                var ribbon = SnackUiFactory.CreateHeaderRibbon(parent, "TitleBanner", SnackPalette.GameTitleTwoLine,
+                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 32f);
+                SetAnchored(ribbon, anchorMin, anchorMax);
+            }
+        }
+
         private void RefreshLobbyState()
         {
             PlayerProfileData profile = SaveManager.Instance != null ? SaveManager.Instance.LoadProfile() : new PlayerProfileData();
@@ -749,6 +767,7 @@ namespace SnackAndLadder.UI
                 }
             }
             if (logoSprite == null) logoSprite = Resources.Load<Sprite>("UI/AppLogoEmblem");
+            if (titleLogoSprite == null) titleLogoSprite = Resources.Load<Sprite>("UI/GameTitleLogo");
             if (backdropSprite == null) backdropSprite = Resources.Load<Sprite>("Backgrounds/SnackTabletopBackdrop");
         }
 

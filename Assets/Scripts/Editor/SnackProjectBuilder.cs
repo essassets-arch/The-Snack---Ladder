@@ -40,6 +40,7 @@ namespace SnackAndLadder.Editor
             ConfigureMobilePlayerSettings();
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
             ConfigureAllSpriteImporters();
+            TMP_FontAsset gameFont = CreateOrUpdateGameFontAsset();
             GenerateWavAudioBank();
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
@@ -57,7 +58,7 @@ namespace SnackAndLadder.Editor
             BuildMainMenuScene(characters);
             BuildCharacterSelectionScene(characters);
             BuildOnlineLobbyScene(networkPrefabs);
-            BuildGameplayScene(boardConfig, gameSettings, characters, cellPrefab, tokenPrefab, authorityPrefab);
+            BuildGameplayScene(boardConfig, gameSettings, characters, cellPrefab, tokenPrefab, authorityPrefab, gameFont);
 
             RegisterBuildScenes();
 
@@ -189,15 +190,15 @@ namespace SnackAndLadder.Editor
 
         public static void ConfigureAllSpriteImporters()
         {
-            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art" });
+            string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art", "Assets/Resources/UI" });
             foreach (string guid in guids)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (importer == null) continue;
 
-                bool isLargeBackdrop = path.Contains("Backgrounds");
-                int targetMax = isLargeBackdrop ? 1024 : 512;
+                bool isLargeArt = path.Contains("Backgrounds") || path.Contains("GameTitleLogo");
+                int targetMax = isLargeArt ? 1024 : 512;
 
                 bool dirty = false;
                 if (importer.textureType != TextureImporterType.Sprite) { importer.textureType = TextureImporterType.Sprite; dirty = true; }
@@ -443,6 +444,66 @@ namespace SnackAndLadder.Editor
             return list;
         }
 
+        private static TMP_FontAsset CreateOrUpdateGameFontAsset()
+        {
+            Directory.CreateDirectory("Assets/Resources/Fonts");
+            const string outPath = "Assets/Resources/Fonts/SnackGameFont SDF.asset";
+            TMP_FontAsset existing = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(outPath);
+            if (existing != null && existing.atlasTexture != null && existing.material != null)
+            {
+                return existing;
+            }
+
+            Font sourceTtf = AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/Baloo2-ExtraBold.ttf")
+                ?? AssetDatabase.LoadAssetAtPath<Font>("Assets/Fonts/Fredoka-Bold.ttf");
+            if (sourceTtf == null)
+            {
+                return SnackUiFactory.GetSafeFont();
+            }
+
+            TMP_FontAsset fontAsset = TMP_FontAsset.CreateFontAsset(
+                sourceTtf,
+                90,
+                9,
+                UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA,
+                1024,
+                1024,
+                AtlasPopulationMode.Dynamic,
+                enableMultiAtlasSupport: false);
+
+            if (fontAsset == null)
+            {
+                return SnackUiFactory.GetSafeFont();
+            }
+
+            fontAsset.name = "SnackGameFont SDF";
+            // Pre-populate full ASCII printable set + UI symbols so Android IL2CPP builds never miss a glyph
+            const string preloadChars =
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" +
+                " !@#$%^&*()-_=+[]{}|;:'\",.<>/?~`—•★";
+            fontAsset.TryAddCharacters(preloadChars, out _);
+
+            if (existing != null)
+            {
+                AssetDatabase.DeleteAsset(outPath);
+            }
+
+            AssetDatabase.CreateAsset(fontAsset, outPath);
+            if (fontAsset.atlasTexture != null)
+            {
+                fontAsset.atlasTexture.name = "SnackGameFont SDF Atlas";
+                AssetDatabase.AddObjectToAsset(fontAsset.atlasTexture, fontAsset);
+            }
+            if (fontAsset.material != null)
+            {
+                fontAsset.material.name = "SnackGameFont SDF Material";
+                AssetDatabase.AddObjectToAsset(fontAsset.material, fontAsset);
+            }
+            EditorUtility.SetDirty(fontAsset);
+            AssetDatabase.SaveAssets();
+            return fontAsset;
+        }
+
         private static void BuildBootScene()
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -458,9 +519,10 @@ namespace SnackAndLadder.Editor
 
             Sprite emblemSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/AppLogoEmblem.png")
                 ?? AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/AppLogoEmblem.jpg");
+            Sprite titleLogo = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/GameTitleLogo.png");
 
             var controller = canvas.gameObject.AddComponent<SplashScreenController>();
-            controller.SetEmblemSprite(emblemSprite);
+            controller.SetSprites(emblemSprite, titleLogo);
             controller.BuildSplashUi(landscape: true);
 
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/Boot/Boot.unity");
@@ -480,7 +542,8 @@ namespace SnackAndLadder.Editor
                 AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/Backgrounds/SnackTabletopBackdrop.jpg"),
                 AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/AppLogoEmblem.png")
                     ?? AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/AppLogoEmblem.jpg"),
-                characters);
+                characters,
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/GameTitleLogo.png"));
 
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/MainMenu/MainMenu.unity");
         }
@@ -534,7 +597,8 @@ namespace SnackAndLadder.Editor
             List<CharacterConfigSO> characters,
             BoardCell cellPrefab,
             PlayerToken tokenPrefab,
-            ServerMatchAuthority authorityPrefab)
+            ServerMatchAuthority authorityPrefab,
+            TMP_FontAsset gameFont)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -579,7 +643,9 @@ namespace SnackAndLadder.Editor
             };
             snakeManager.SetSnakeHeadSprites(snakeHeads);
 
-            TMP_FontAsset safeFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset")
+            TMP_FontAsset safeFont = gameFont
+                ?? AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/SnackGameFont SDF.asset")
+                ?? AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset")
                 ?? SnackUiFactory.GetSafeFont();
             boardManager.SetReferences(boardConfig, cellPrefab, ladderManager, snakeManager, null, null, safeFont);
 
