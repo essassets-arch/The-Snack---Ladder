@@ -34,3 +34,7 @@
    - Generated and cut out bespoke transparent `GameTitleLogo.png` (`1024×443`) mounted across Splash (`Boot.unity`), Welcome, and Main Lobby.
    - Bundled SIL-OFL `Baloo2-ExtraBold.ttf` into `Assets/Resources/Fonts/SnackGameFont SDF.asset` (with pre-baked ASCII SDFAA atlas + runtime dark-brown outlined/drop-shadowed SDF label material) applied across all 15 UI screens and all 100 board square numbers.
    - Upgraded `SnackUiFactory.CreateCartoonButton` to full 2.5D candy-toy buttons (thick chocolate comic outline, grounded shadow, 3D extruded bevel, luminous vertical gradient, top gloss sheen + corner specular highlight bubble) and added `CreateCandyLoadingBar` for the Splash screen.
+14. **Play Store Release Packaging (`AppIcon_512.png` + Signed Android App Bundle `.aab`):**
+   - Wired full-bleed `Assets/Art/UI/AppIcon_512.png` as the native Android/iOS launcher icon in `SnackProjectBuilder.ConfigureMobilePlayerSettings()`.
+   - Added `SnackProjectBuilder.BuildSignedAndroidAab()` reading upload keystore credentials strictly from environment variables or private local file outside Git (`../Keys/KEYSTORE_CREDENTIALS.txt`) and clearing `PlayerSettings.Android` passwords in `finally` so zero secrets ever enter `ProjectSettings.asset` or Git.
+   - Built & verified `Builds/Android/TheSnackAndLadderMultiplayer.aab` (`48,114,526 bytes`, `0` errors, `jarsigner -verify` = `jar verified`, RSA-2048 valid until `2051-12-06`).

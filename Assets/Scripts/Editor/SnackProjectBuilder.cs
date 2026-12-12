@@ -122,6 +122,100 @@ namespace SnackAndLadder.Editor
             return $"ANDROID_BUILD_OK|Path={apkPath}|Bytes={fileSize}|Errors={summary.totalErrors}|Warnings={summary.totalWarnings}|Time={summary.totalTime.TotalSeconds:F1}s";
         }
 
+        [MenuItem("Snack & Ladder/Build Signed Android AAB (Play Store)")]
+        public static string BuildSignedAndroidAab()
+        {
+            string defaultCredPath = Path.GetFullPath(Path.Combine("..", "Keys", "KEYSTORE_CREDENTIALS.txt"));
+            string ksPath = Environment.GetEnvironmentVariable("SNACK_KEYSTORE_PATH");
+            string alias = Environment.GetEnvironmentVariable("SNACK_KEY_ALIAS");
+            string storePass = Environment.GetEnvironmentVariable("SNACK_KEYSTORE_PASS");
+            string keyPass = Environment.GetEnvironmentVariable("SNACK_KEY_PASS");
+
+            if (string.IsNullOrWhiteSpace(ksPath) && File.Exists(defaultCredPath))
+            {
+                foreach (string rawLine in File.ReadAllLines(defaultCredPath))
+                {
+                    if (rawLine.StartsWith("Keystore Path:")) ksPath = rawLine.Substring("Keystore Path:".Length).Trim();
+                    else if (rawLine.StartsWith("Key Alias:")) alias = rawLine.Substring("Key Alias:".Length).Trim();
+                    else if (rawLine.StartsWith("Store Password:")) storePass = rawLine.Substring("Store Password:".Length).Trim();
+                    else if (rawLine.StartsWith("Key Password:")) keyPass = rawLine.Substring("Key Password:".Length).Trim();
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(ksPath) || !File.Exists(ksPath))
+            {
+                throw new InvalidOperationException($"Upload keystore not found. Expected SNACK_KEYSTORE_PATH env var or {defaultCredPath}");
+            }
+            if (string.IsNullOrWhiteSpace(alias) || string.IsNullOrWhiteSpace(storePass) || string.IsNullOrWhiteSpace(keyPass))
+            {
+                throw new InvalidOperationException("Upload keystore alias/passwords missing.");
+            }
+
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+            ConfigureMobilePlayerSettings();
+            RegisterBuildScenes();
+            AssetDatabase.SaveAssets();
+
+            string outputDir = Path.GetFullPath("Builds/Android");
+            Directory.CreateDirectory(outputDir);
+            string aabPath = Path.Combine(outputDir, "TheSnackAndLadderMultiplayer.aab");
+
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+            {
+                if (!EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
+                {
+                    throw new InvalidOperationException("Failed to switch active build target to Android.");
+                }
+            }
+
+            string[] scenes =
+            {
+                "Assets/Scenes/Boot/Boot.unity",
+                "Assets/Scenes/MainMenu/MainMenu.unity",
+                "Assets/Scenes/CharacterSelection/CharacterSelection.unity",
+                "Assets/Scenes/Lobby/Lobby.unity",
+                "Assets/Scenes/Gameplay/Gameplay.unity"
+            };
+
+            try
+            {
+                EditorUserBuildSettings.buildAppBundle = true;
+                PlayerSettings.Android.useCustomKeystore = true;
+                PlayerSettings.Android.keystoreName = ksPath;
+                PlayerSettings.Android.keystorePass = storePass;
+                PlayerSettings.Android.keyaliasName = alias;
+                PlayerSettings.Android.keyaliasPass = keyPass;
+
+                var options = new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = aabPath,
+                    target = BuildTarget.Android,
+                    options = BuildOptions.None
+                };
+
+                UnityEditor.Build.Reporting.BuildReport report = BuildPipeline.BuildPlayer(options);
+                UnityEditor.Build.Reporting.BuildSummary summary = report.summary;
+
+                if (summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                {
+                    throw new InvalidOperationException($"Android AAB build failed: {summary.result} ({summary.totalErrors} errors, {summary.totalWarnings} warnings).");
+                }
+
+                long fileSize = File.Exists(aabPath) ? new FileInfo(aabPath).Length : 0;
+                return $"ANDROID_AAB_OK|Path={aabPath}|Bytes={fileSize}|Errors={summary.totalErrors}|Warnings={summary.totalWarnings}|Time={summary.totalTime.TotalSeconds:F1}s";
+            }
+            finally
+            {
+                // Never persist plaintext keystore credentials inside ProjectSettings.asset
+                PlayerSettings.Android.keystorePass = string.Empty;
+                PlayerSettings.Android.keyaliasPass = string.Empty;
+                PlayerSettings.Android.useCustomKeystore = false;
+                EditorUserBuildSettings.buildAppBundle = false;
+                AssetDatabase.SaveAssets();
+            }
+        }
+
         [MenuItem("Snack & Ladder/Validate iOS Build Readiness")]
         public static string ValidateIosBuildReadiness()
         {
@@ -169,6 +263,13 @@ namespace SnackAndLadder.Editor
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.runInBackground = true;
+
+            // Native App Launcher Icon (512x512 full-bleed Snack & Ladder emblem for Android & iOS home screens)
+            Texture2D appIcon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/UI/AppIcon_512.png");
+            if (appIcon != null)
+            {
+                PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { appIcon }, IconKind.Any);
+            }
 
             // Guarantee crisp 1.0 renderScale on both Mobile and PC URP assets via SerializedObject
             string[] rpGuids = AssetDatabase.FindAssets("t:RenderPipelineAsset", new[] { "Assets/Settings" });

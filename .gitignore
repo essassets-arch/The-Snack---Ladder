@@ -54,3 +54,9 @@ Thumbs.db
 *_BurstDebugInformation_DoNotShip/
 *.apk
 
+
+*.keystore
+*.jks
+*.aab
+Keys/
+
