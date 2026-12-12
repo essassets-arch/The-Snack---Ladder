@@ -8,22 +8,121 @@ using SnackAndLadder.Saving;
 namespace SnackAndLadder.UI
 {
     /// <summary>
-    /// Screen 1 — Splash Screen (Boot.unity, Portrait).
-    /// Boots core singletons, animates the Snack &amp; Ladder emblem + loading bar,
-    /// and transitions smoothly into MainMenu (Welcome on first run, MainLobby thereafter).
+    /// Screen 1 — Splash Screen (Boot.unity, responsive Portrait + Landscape).
+    /// Builds a sleek, wood-framed 2.5D Splash Card with crisp procedural 9-slice sprites at runtime
+    /// (guaranteeing identical quality in Editor &amp; Android/iOS builds), animates the emblem &amp;
+    /// slim rounded progress bar, and transitions cleanly into MainMenu.
     /// </summary>
     public sealed class SplashScreenController : MonoBehaviour
     {
-        [SerializeField] private RectTransform emblemTransform;
-        [SerializeField] private UnityEngine.UI.Image progressFill;
-        [SerializeField] private TextMeshProUGUI statusText;
+        [SerializeField] private Sprite emblemSprite;
         [SerializeField] private float splashDuration = 1.6f;
 
-        public void Bind(RectTransform emblem, UnityEngine.UI.Image fill, TextMeshProUGUI status)
+        private RectTransform _splashCardRect;
+        private RectTransform _emblemTransform;
+        private RectTransform _progressFillRect;
+        private TextMeshProUGUI _statusText;
+        private bool _lastLandscape;
+
+        public void SetEmblemSprite(Sprite sprite) => emblemSprite = sprite;
+
+        public void BuildSplashUi(bool landscape)
         {
-            emblemTransform = emblem;
-            progressFill = fill;
-            statusText = status;
+            _lastLandscape = landscape;
+
+            Transform safeRoot = transform.Find("SafeAreaRoot");
+            if (safeRoot == null)
+            {
+                var safeGo = new GameObject("SafeAreaRoot", typeof(RectTransform), typeof(SafeAreaFitter));
+                safeGo.transform.SetParent(transform, false);
+                SnackUiFactory.StretchFull(safeGo.GetComponent<RectTransform>());
+                safeRoot = safeGo.transform;
+            }
+
+            for (int i = safeRoot.childCount - 1; i >= 0; i--)
+            {
+                GameObject child = safeRoot.GetChild(i).gameObject;
+                if (Application.isPlaying) Destroy(child);
+                else DestroyImmediate(child);
+            }
+
+            if (emblemSprite == null)
+            {
+                emblemSprite = Resources.Load<Sprite>("UI/AppLogoEmblem");
+            }
+
+            // Centered 2.5D Wood-Framed Cream Splash Card (balanced proportions in both Landscape & Portrait!)
+            var splashPlaque = SnackUiFactory.CreateWoodPlaque(safeRoot, "SplashCard", SnackPalette.CreamLight, 10f);
+            _splashCardRect = splashPlaque.root;
+            ApplyCardAnchors(landscape);
+            RectTransform face = splashPlaque.face;
+
+            // Warm Cream Spotlight Stage behind the Emblem
+            var spotlight = SnackUiFactory.CreatePanel(face, "EmblemStage", SnackPalette.CreamWarm);
+            SetAnchored(spotlight, new Vector2(0.08f, 0.44f), new Vector2(0.92f, 0.94f));
+
+            var glowDisc = new GameObject("EmblemGlow", typeof(RectTransform), typeof(UnityEngine.UI.Image), typeof(AspectRatioFitter));
+            glowDisc.transform.SetParent(spotlight, false);
+            SnackUiFactory.StretchFull(glowDisc.GetComponent<RectTransform>(), 16f);
+            glowDisc.GetComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            var glowImg = glowDisc.GetComponent<UnityEngine.UI.Image>();
+            glowImg.sprite = SnackUiFactory.GetCircleSprite();
+            glowImg.color = new Color(SnackPalette.GoldenYellow.r, SnackPalette.GoldenYellow.g, SnackPalette.GoldenYellow.b, 0.24f);
+            glowImg.raycastTarget = false;
+
+            var emblemGo = new GameObject("SplashEmblem", typeof(RectTransform), typeof(UnityEngine.UI.Image));
+            emblemGo.transform.SetParent(spotlight, false);
+            _emblemTransform = emblemGo.GetComponent<RectTransform>();
+            SetAnchored(_emblemTransform, new Vector2(0.12f, 0.08f), new Vector2(0.88f, 0.92f));
+            var embImg = emblemGo.GetComponent<UnityEngine.UI.Image>();
+            embImg.sprite = emblemSprite;
+            embImg.preserveAspect = true;
+            embImg.color = Color.white;
+            embImg.raycastTarget = false;
+
+            // Crisp Editorial Title + Compact Orange MULTIPLAYER Pill Tag (zero giant stretched bars!)
+            var title = SnackUiFactory.CreateText(face, "SplashTitle", "THE SNACK & LADDER", landscape ? 40f : 44f, SnackPalette.InkBrown);
+            SetAnchored(title.rectTransform, new Vector2(0.06f, 0.315f), new Vector2(0.94f, 0.415f));
+
+            var mpBadge = SnackUiFactory.CreateBadgePill(face, "MultiplayerTag", "MULTIPLAYER", SnackPalette.WarmOrange, Color.white, 21f);
+            SetAnchored(mpBadge.root, new Vector2(0.28f, 0.228f), new Vector2(0.72f, 0.305f));
+            SnackUiFactory.AddGlossStrip(mpBadge.root, 0.20f);
+
+            // Slim, Sleek Rounded Loading Bar (unmistakably a loading bar, never a chunky fake button!)
+            var progressBar = SnackUiFactory.CreateProgressBar(face, "LoadingProgressBar",
+                new Color(0.86f, 0.76f, 0.62f, 0.95f), SnackPalette.BrightGreen);
+            SetAnchored(progressBar.root, new Vector2(0.14f, 0.132f), new Vector2(0.86f, 0.176f));
+            _progressFillRect = progressBar.fillImg.rectTransform;
+            _progressFillRect.anchorMin = Vector2.zero;
+            _progressFillRect.anchorMax = new Vector2(0.32f, 1f);
+
+            // Clean Plain Status Text Below Loading Bar
+            _statusText = SnackUiFactory.CreateText(face, "LoadingStatus", "Warming up the snacks...", 21f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Normal);
+            SetAnchored(_statusText.rectTransform, new Vector2(0.08f, 0.045f), new Vector2(0.92f, 0.118f));
+        }
+
+        private void ApplyCardAnchors(bool landscape)
+        {
+            if (_splashCardRect == null) return;
+            if (landscape)
+            {
+                SetAnchored(_splashCardRect, new Vector2(0.24f, 0.08f), new Vector2(0.76f, 0.92f));
+            }
+            else
+            {
+                SetAnchored(_splashCardRect, new Vector2(0.07f, 0.14f), new Vector2(0.93f, 0.86f));
+            }
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying) return;
+            bool isLandscape = Screen.width > Screen.height;
+            if (isLandscape != _lastLandscape)
+            {
+                _lastLandscape = isLandscape;
+                ApplyCardAnchors(isLandscape);
+            }
         }
 
         private IEnumerator Start()
@@ -32,24 +131,30 @@ namespace SnackAndLadder.UI
             UIManager.EnsureExists();
             OrientationManager.Instance?.SetPortraitMode();
 
+            BuildSplashUi(Screen.width > Screen.height);
+
             float elapsed = 0f;
             while (elapsed < splashDuration)
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / Mathf.Max(0.2f, splashDuration));
 
-                if (emblemTransform != null)
+                if (_emblemTransform != null)
                 {
-                    float bounce = 0.85f + AnimationManager.EaseOutBack(Mathf.Clamp01(t * 1.6f)) * 0.15f;
-                    emblemTransform.localScale = Vector3.one * bounce;
+                    float bounce = 0.88f + AnimationManager.EaseOutBack(Mathf.Clamp01(t * 1.6f)) * 0.12f;
+                    _emblemTransform.localScale = Vector3.one * bounce;
                 }
-                if (progressFill != null)
+                if (_progressFillRect != null)
                 {
-                    progressFill.fillAmount = t;
+                    float fillRatio = Mathf.Clamp(t, 0.08f, 1f);
+                    _progressFillRect.anchorMin = Vector2.zero;
+                    _progressFillRect.anchorMax = new Vector2(fillRatio, 1f);
                 }
-                if (statusText != null)
+                if (_statusText != null)
                 {
-                    statusText.text = t < 0.5f ? "Warming up the snacks..." : "Setting up the board...";
+                    int pct = Mathf.RoundToInt(t * 100f);
+                    string phase = t < 0.5f ? "Warming up the snacks..." : "Setting up the board...";
+                    _statusText.text = $"{phase}  {pct}%";
                 }
                 yield return null;
             }
@@ -60,6 +165,14 @@ namespace SnackAndLadder.UI
                 : AppScreenId.Welcome;
 
             gm.LoadMainMenu(nextScreen);
+        }
+
+        private static void SetAnchored(RectTransform rt, Vector2 min, Vector2 max)
+        {
+            rt.anchorMin = min;
+            rt.anchorMax = max;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
         }
     }
 }

@@ -456,50 +456,12 @@ namespace SnackAndLadder.Editor
             safeGo.transform.SetParent(canvas.transform, false);
             SnackUiFactory.StretchFull(safeGo.GetComponent<RectTransform>());
 
-            var emblemGo = new GameObject("SplashEmblem", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            emblemGo.transform.SetParent(safeGo.transform, false);
-            var embRt = emblemGo.GetComponent<RectTransform>();
-            embRt.anchorMin = new Vector2(0.22f, 0.50f);
-            embRt.anchorMax = new Vector2(0.78f, 0.90f);
-            embRt.offsetMin = Vector2.zero;
-            embRt.offsetMax = Vector2.zero;
-            var embImg = emblemGo.GetComponent<UnityEngine.UI.Image>();
-            embImg.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/AppLogoEmblem.png")
+            Sprite emblemSprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/AppLogoEmblem.png")
                 ?? AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/AppLogoEmblem.jpg");
-            embImg.preserveAspect = true;
-
-            var titleRibbon = SnackUiFactory.CreateHeaderRibbon(safeGo.transform, "SplashTitleRibbon",
-                SnackPalette.GameTitleTwoLine, SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 46f);
-            titleRibbon.anchorMin = new Vector2(0.10f, 0.30f);
-            titleRibbon.anchorMax = new Vector2(0.90f, 0.46f);
-            titleRibbon.offsetMin = Vector2.zero;
-            titleRibbon.offsetMax = Vector2.zero;
-
-            var barBg = SnackUiFactory.CreatePanel(safeGo.transform, "ProgressBg", SnackPalette.WoodFrameDark);
-            barBg.anchorMin = new Vector2(0.18f, 0.20f);
-            barBg.anchorMax = new Vector2(0.82f, 0.255f);
-            barBg.offsetMin = Vector2.zero;
-            barBg.offsetMax = Vector2.zero;
-
-            var fillGo = new GameObject("ProgressFill", typeof(RectTransform), typeof(UnityEngine.UI.Image));
-            fillGo.transform.SetParent(barBg, false);
-            SnackUiFactory.StretchFull(fillGo.GetComponent<RectTransform>(), 6f);
-            var fillImg = fillGo.GetComponent<UnityEngine.UI.Image>();
-            fillImg.color = SnackPalette.BrightGreen;
-            fillImg.type = UnityEngine.UI.Image.Type.Filled;
-            fillImg.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
-            fillImg.fillAmount = 0.2f;
-
-            var statusPill = SnackUiFactory.CreatePill(safeGo.transform, "LoadingStatusPill", new Color(0.28f, 0.14f, 0.06f, 0.85f));
-            statusPill.anchorMin = new Vector2(0.24f, 0.10f);
-            statusPill.anchorMax = new Vector2(0.76f, 0.17f);
-            statusPill.offsetMin = Vector2.zero;
-            statusPill.offsetMax = Vector2.zero;
-            var status = SnackUiFactory.CreateText(statusPill, "LoadingStatus", "Warming up the snacks...", 24f, SnackPalette.CreamLight);
-            SnackUiFactory.StretchFull(status.rectTransform, 8f);
 
             var controller = canvas.gameObject.AddComponent<SplashScreenController>();
-            controller.Bind(embRt, fillImg, status);
+            controller.SetEmblemSprite(emblemSprite);
+            controller.BuildSplashUi(landscape: true);
 
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/Boot/Boot.unity");
         }
