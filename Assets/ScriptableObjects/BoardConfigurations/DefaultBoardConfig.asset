@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f228dd768c7cac4ea8c3e2f5304d105, type: 3}
+  m_Name: DefaultBoardConfig
+  m_EditorClassIdentifier: SnackAndLadder.Runtime::SnackAndLadder.Board.BoardConfigSO
+  Rows: 10
+  Columns: 10
+  CellSize: 1
+  CellSpacing: 0.05
+  FramePadding: 0.42
+  EvenTileColor: {r: 1, g: 0.972549, b: 0.90588236, a: 1}
+  OddTileColor: {r: 1, g: 0.9098039, b: 0.74509805, a: 1}
+  AccentRowTileColor: {r: 1, g: 0.8392157, b: 0.6, a: 1}
+  StartTileColor: {r: 0.7882353, g: 0.96862745, b: 0.83137256, a: 1}
+  FinishTileColor: {r: 1, g: 0.8862745, b: 0.47843137, a: 1}
+  Ladders:
+  - StartSquare: 4
+    EndSquare: 18
+    Type: 1
+    TintColor: {r: 0.77254903, g: 0.48235294, b: 0.2627451, a: 1}
+  - StartSquare: 21
+    EndSquare: 42
+    Type: 1
+    TintColor: {r: 1, g: 0.5411765, b: 0.16862746, a: 1}
+  - StartSquare: 38
+    EndSquare: 59
+    Type: 1
+    TintColor: {r: 0.77254903, g: 0.48235294, b: 0.2627451, a: 1}
+  - StartSquare: 51
+    EndSquare: 72
+    Type: 1
+    TintColor: {r: 1, g: 0.74509805, b: 0.18039216, a: 1}
+  - StartSquare: 71
+    EndSquare: 91
+    Type: 1
+    TintColor: {r: 0.77254903, g: 0.48235294, b: 0.2627451, a: 1}
+  Snakes:
+  - StartSquare: 17
+    EndSquare: 7
+    Type: 2
+    TintColor: {r: 0.18039216, g: 0.8, b: 0.44313726, a: 1}
+  - StartSquare: 54
+    EndSquare: 34
+    Type: 2
+    TintColor: {r: 0.60784316, g: 0.34901962, b: 0.7137255, a: 1}
+  - StartSquare: 62
+    EndSquare: 19
+    Type: 2
+    TintColor: {r: 1, g: 0.41960785, b: 0.41960785, a: 1}
+  - StartSquare: 87
+    EndSquare: 49
+    Type: 2
+    TintColor: {r: 0.101960786, g: 0.7372549, b: 0.6117647, a: 1}
+  - StartSquare: 95
+    EndSquare: 75
+    Type: 2
+    TintColor: {r: 1, g: 0.62352943, b: 0.2627451, a: 1}

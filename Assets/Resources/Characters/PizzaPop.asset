@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: de0561551c985be4b92a37e06581daa6, type: 3}
+  m_Name: PizzaPop
+  m_EditorClassIdentifier: SnackAndLadder.Runtime::SnackAndLadder.Players.CharacterConfigSO
+  CharacterId: 3
+  DisplayName: Pizza Pop
+  Tagline: Extra Cheese, Extra Luck!
+  PrimaryColor: {r: 0.19607843, g: 0.78039217, b: 0.4, a: 1}
+  AccentColor: {r: 0.11372549, g: 0.60784316, b: 0.2901961, a: 1}
+  PortraitSprite: {fileID: 21300000, guid: 5bbfdcf23d22b6947a99cbdca5c27f55, type: 3}
+  TokenSprite: {fileID: 21300000, guid: 05c2423f31043544188f12d123ecf025, type: 3}

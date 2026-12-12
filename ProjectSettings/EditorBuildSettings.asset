@@ -6,8 +6,20 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Scenes/Boot/Boot.unity
+    guid: 61ded3b7f14098643a63272482c73e6c
+  - enabled: 1
+    path: Assets/Scenes/MainMenu/MainMenu.unity
+    guid: 17cdb8bd7ab009343aaf879fd30f6f01
+  - enabled: 1
+    path: Assets/Scenes/CharacterSelection/CharacterSelection.unity
+    guid: 4398b24b0c80e124788bd40bb09c3a30
+  - enabled: 1
+    path: Assets/Scenes/Lobby/Lobby.unity
+    guid: 5d66ba5cfd65d4b4b9f568dd91062eed
+  - enabled: 1
+    path: Assets/Scenes/Gameplay/Gameplay.unity
+    guid: 3f9da055553509b4a8a72b4ad220206e
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

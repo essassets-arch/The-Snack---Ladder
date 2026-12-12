@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a3667178d5c0c59478daa7fb9d37ae4e, type: 3}
+  m_Name: DefaultGameSettings
+  m_EditorClassIdentifier: SnackAndLadder.Runtime::SnackAndLadder.Gameplay.GameSettingsSO
+  DiceRollDuration: 0.62
+  StepHopDuration: 0.2
+  StepHopArcHeight: 0.38
+  LadderClimbDuration: 0.72
+  SnakeSlideDuration: 0.8
+  TurnHandoffDelay: 0.28
+  FastModeMultiplier: 1.65
+  EasyThinkRange: {x: 1.1, y: 1.55}
+  MediumThinkRange: {x: 0.75, y: 1.1}
+  HardThinkRange: {x: 0.45, y: 0.75}
+  EasyLadderPenalty: 0.3
+  EasySnakeBoost: 0.25
+  HardLadderBoost: 0.38
+  HardSnakeAvoid: 0.3
+  OnlineTurnTimeoutSeconds: 30
+  DisconnectGraceSeconds: 45
+  RollRateLimitSeconds: 0.4
