@@ -8,6 +8,11 @@ namespace SnackAndLadder.Core
     /// </summary>
     public static class SnackPalette
     {
+        // Brand display title single source of truth
+        public const string GameDisplayName = "The Snack & Ladder Multiplayer";
+        public const string GameTitleUpper = "THE SNACK & LADDER MULTIPLAYER";
+        public const string GameTitleTwoLine = "THE SNACK & LADDER\nMULTIPLAYER";
+
         // Primary & accent brand colors
         public static readonly Color WarmOrange = Hex("#FF8A2B");
         public static readonly Color WarmOrangeDark = Hex("#D96212");

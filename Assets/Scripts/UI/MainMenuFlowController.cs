@@ -150,17 +150,17 @@ namespace SnackAndLadder.UI
                 landscape ? new Vector2(0.06f, 0.22f) : new Vector2(0.20f, 0.56f),
                 landscape ? new Vector2(0.44f, 0.86f) : new Vector2(0.80f, 0.93f));
 
-            var title = SnackUiFactory.CreateText(card, "Title", "THE SNACK & LADDER", landscape ? 44f : 50f, SnackPalette.InkBrown);
+            var title = SnackUiFactory.CreateText(card, "Title", SnackPalette.GameTitleTwoLine, landscape ? 40f : 44f, SnackPalette.InkBrown);
             SetAnchored(title.rectTransform,
-                landscape ? new Vector2(0.46f, 0.68f) : new Vector2(0.06f, 0.44f),
-                landscape ? new Vector2(0.95f, 0.86f) : new Vector2(0.94f, 0.55f));
+                landscape ? new Vector2(0.45f, 0.65f) : new Vector2(0.06f, 0.42f),
+                landscape ? new Vector2(0.96f, 0.88f) : new Vector2(0.94f, 0.56f));
 
             var sub = SnackUiFactory.CreateText(card, "Subtitle",
                 "Roll the dice, climb crisp ladders,\nand race your favorite snacks to 100!",
-                landscape ? 24f : 28f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Normal);
+                landscape ? 23f : 26f, SnackPalette.InkBrownMuted, TextAlignmentOptions.Center, FontStyles.Normal);
             SetAnchored(sub.rectTransform,
-                landscape ? new Vector2(0.46f, 0.46f) : new Vector2(0.08f, 0.30f),
-                landscape ? new Vector2(0.95f, 0.66f) : new Vector2(0.92f, 0.43f));
+                landscape ? new Vector2(0.46f, 0.44f) : new Vector2(0.08f, 0.29f),
+                landscape ? new Vector2(0.95f, 0.63f) : new Vector2(0.92f, 0.41f));
 
             var guestBtn = SnackUiFactory.CreateCartoonButton(card, "ContinueGuestBtn", "PLAY AS GUEST",
                 SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, landscape ? 32f : 36f);
@@ -258,13 +258,13 @@ namespace SnackAndLadder.UI
             if (landscape)
             {
                 // Left Showcase Column: Logo + Wood Title Ribbon + 4 Mascot Medallions
-                CreateResponsiveLogo(panel, new Vector2(0.06f, 0.36f), new Vector2(0.46f, 0.85f));
+                CreateResponsiveLogo(panel, new Vector2(0.07f, 0.39f), new Vector2(0.45f, 0.855f));
 
-                var titleBanner = SnackUiFactory.CreateHeaderRibbon(panel, "TitleBanner", "THE SNACK & LADDER",
-                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 36f);
-                SetAnchored(titleBanner, new Vector2(0.04f, 0.24f), new Vector2(0.48f, 0.35f));
+                var titleBanner = SnackUiFactory.CreateHeaderRibbon(panel, "TitleBanner", SnackPalette.GameTitleTwoLine,
+                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 30f);
+                SetAnchored(titleBanner, new Vector2(0.04f, 0.225f), new Vector2(0.48f, 0.370f));
 
-                BuildMascotParade(panel, new Vector2(0.05f, 0.05f), new Vector2(0.47f, 0.21f));
+                BuildMascotParade(panel, new Vector2(0.05f, 0.045f), new Vector2(0.47f, 0.205f));
 
                 // Right Action Plaque: ONE Hero PLAY Button + Conditional Resume
                 var actionPlaque = SnackUiFactory.CreateWoodPlaque(panel, "HeroActionPlaque", SnackPalette.CreamLight, 10f);
@@ -288,11 +288,11 @@ namespace SnackAndLadder.UI
             else
             {
                 // Portrait Stacked Hero Stage
-                CreateResponsiveLogo(panel, new Vector2(0.16f, 0.58f), new Vector2(0.84f, 0.86f));
+                CreateResponsiveLogo(panel, new Vector2(0.18f, 0.60f), new Vector2(0.82f, 0.865f));
 
-                var titleBanner = SnackUiFactory.CreateHeaderRibbon(panel, "TitleBanner", "THE SNACK & LADDER",
-                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 42f);
-                SetAnchored(titleBanner, new Vector2(0.06f, 0.485f), new Vector2(0.94f, 0.575f));
+                var titleBanner = SnackUiFactory.CreateHeaderRibbon(panel, "TitleBanner", SnackPalette.GameTitleTwoLine,
+                    SnackPalette.WoodFrame, SnackPalette.WoodFrameDark, SnackPalette.GoldenYellow, 36f);
+                SetAnchored(titleBanner, new Vector2(0.05f, 0.475f), new Vector2(0.95f, 0.590f));
 
                 BuildMascotParade(panel, new Vector2(0.07f, 0.355f), new Vector2(0.93f, 0.465f));
 

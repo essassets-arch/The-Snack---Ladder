@@ -314,7 +314,7 @@ namespace SnackAndLadder.Multiplayer
         public string BuildInviteShareMessage()
         {
             string code = _activeSession != null ? _activeSession.Code : _cachedSnapshot.RoomCode;
-            return $"Join my THE SNACK & LADDER game! Room Code: {code}";
+            return $"Join my {SnackPalette.GameDisplayName} game! Room Code: {code}";
         }
 
         public MatchConfig BuildOnlineMatchConfigFromSession()

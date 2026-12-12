@@ -1,7 +1,7 @@
-# THE SNACK & LADDER — Unity 6 LTS Project Guide (`AGENTS.md`)
+# THE SNACK & LADDER MULTIPLAYER — Unity 6 LTS Project Guide (`AGENTS.md`)
 
 - **Engine:** Unity `6000.3.29f1` (Unity 6.3 LTS), URP `17.3.0`, uGUI `2.0.0` (TextMeshPro), Input System (`activeInputHandler: 1`).
-- **Targets:** Native Android (IL2CPP ARM64, Min API 24) & iOS (`com.emperorsmartsolutions.snackandladder`).
+- **Targets:** Native Android (IL2CPP ARM64, Min API 25) & iOS (`com.emperorsmartsolutions.snackandladdermultiplayer`).
 - **Multiplayer:** Unity Netcode for GameObjects (`com.unity.netcode.gameobjects`) + Unity Multiplayer Services (`com.unity.services.multiplayer` — Sessions & Relay), Dedicated-Server-Ready via `ServerMatchAuthority`.
 - **Restore Point:** Git root commit `2bb90c6`.
 

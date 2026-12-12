@@ -26,3 +26,5 @@
 10. **Expressive Sinusoidal Snake S-Curves (Replacing Damped Cubic Bezier):**
    - Root cause of straight-looking snakes: symmetric opposite-control-point cubic Bezier damped peak sideways displacement to only `28.86%` of `waveAmplitude` (`~0.09` tiles).
    - Replaced `BoardGeometry.EvaluateSnakeCurve` with an end-tapered sinusoidal S-wave spline (`2` full bends on short/medium snakes, `3` full slither bends on long snakes) with 96 smooth segments, tangent-matched head tilts, and per-snake `SnakeCurveDirections` bowing cleanly away from neighboring ladders & snakes; locked regression test `SnakeCurve_HasExactEndpoints_AndExpressiveDualSidedSCurve` in `BoardGeometryTests`.
+11. **Store Brand Differentiation (`The Snack & Ladder Multiplayer`):**
+   - Updated canonical `SnackPalette.GameDisplayName` (`The Snack & Ladder Multiplayer`), `PlayerSettings.productName`, Android/iOS Bundle ID (`com.emperorsmartsolutions.snackandladdermultiplayer`), APK output (`TheSnackAndLadderMultiplayer.apk`), Splash (`Boot.unity`), Welcome, Main Lobby title ribbons, Gameplay banner, win message, and online room invite text.

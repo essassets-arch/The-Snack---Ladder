@@ -374,7 +374,7 @@ namespace SnackAndLadder.UI
         {
             if (_isBusy || _sessionService == null) return;
             _isBusy = true;
-            SetStatus("Finding an open Snack & Ladder match...");
+            SetStatus($"Finding an open {SnackPalette.GameDisplayName} match...");
             OnlineOperationResult res = await _sessionService.QuickMatchmakeAsync(4, GetPlayerName(), GetPreferredCharacter());
             _isBusy = false;
 

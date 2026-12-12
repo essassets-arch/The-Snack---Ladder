@@ -134,7 +134,7 @@ namespace SnackAndLadder.UI
 
             var statusPill = SnackUiFactory.CreatePill(topPlaque.face, "StatusPill", new Color(0.28f, 0.14f, 0.06f, 0.78f));
             SetAnchored(statusPill, new Vector2(0.155f, 0.13f), new Vector2(0.845f, 0.87f));
-            _topStatusLabel = SnackUiFactory.CreateText(statusPill, "GameStatusBanner", "THE SNACK & LADDER — Roll the dice and move!", 28f, SnackPalette.CreamLight);
+            _topStatusLabel = SnackUiFactory.CreateText(statusPill, "GameStatusBanner", $"{SnackPalette.GameTitleUpper} — Roll the dice!", 26f, SnackPalette.CreamLight);
             SnackUiFactory.StretchFull(_topStatusLabel.rectTransform, 14f);
 
             var pauseBtn = SnackUiFactory.CreateCartoonButton(topPlaque.face, "PauseBtn", "PAUSE", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 22f);

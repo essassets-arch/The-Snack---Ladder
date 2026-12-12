@@ -279,7 +279,7 @@ namespace SnackAndLadder.Gameplay
                 _isResolvingTurn = false;
                 SaveManager.Instance?.ClearSavedMatch();
                 RecordProfileStatsOnWin(activeIdx);
-                GameEvents.RaiseStatusMessage($"{active.Setup.DisplayName} wins THE SNACK & LADDER!");
+                GameEvents.RaiseStatusMessage($"{active.Setup.DisplayName} wins {SnackPalette.GameTitleUpper}!");
                 GameEvents.RaiseMatchWon(activeIdx, turnManager.TotalMoves);
                 yield break;
             }
