@@ -23,3 +23,6 @@
 9. **Expanded Balanced 9-Ladder + 9-Snake Classic Board:**
    - Expanded `BoardConfigData.CreateClassicDefault()` from 5+5 to **9 ladders (`4→18, 9→31, 21→42, 25→57, 38→59, 51→72, 64→85, 71→91, 80→99`)** and **9 color-separated snakes (`17→7, 54→34, 62→19, 87→49, 95→75, 98→78, 93→73, 33→14, 46→26`)** covering all 4 board quadrants with 36 strictly unique start/end endpoints and zero adjacent duplicate snake colors.
    - Offset snake heads gently bottom-right (`+0.07, -0.06`, `0.72` width) and tuned ladder width (`0.56`) + snake curves so every tile number `1..100` remains crisp and readable.
+10. **Expressive Sinusoidal Snake S-Curves (Replacing Damped Cubic Bezier):**
+   - Root cause of straight-looking snakes: symmetric opposite-control-point cubic Bezier damped peak sideways displacement to only `28.86%` of `waveAmplitude` (`~0.09` tiles).
+   - Replaced `BoardGeometry.EvaluateSnakeCurve` with an end-tapered sinusoidal S-wave spline (`2` full bends on short/medium snakes, `3` full slither bends on long snakes) with 96 smooth segments, tangent-matched head tilts, and per-snake `SnakeCurveDirections` bowing cleanly away from neighboring ladders & snakes; locked regression test `SnakeCurve_HasExactEndpoints_AndExpressiveDualSidedSCurve` in `BoardGeometryTests`.

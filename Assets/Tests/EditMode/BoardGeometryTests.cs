@@ -98,6 +98,33 @@ namespace SnackAndLadder.Tests.EditMode
             }
         }
 
+        [Test]
+        public void SnakeCurve_HasExactEndpoints_AndExpressiveDualSidedSCurve()
+        {
+            Vector3 head = BoardGeometry.GetCellLocalCenter(95);
+            Vector3 tail = BoardGeometry.GetCellLocalCenter(75);
+            Vector3 p0 = BoardGeometry.EvaluateSnakeCurve(head, tail, 0f, 0.48f, 1f);
+            Vector3 p1 = BoardGeometry.EvaluateSnakeCurve(head, tail, 1f, 0.48f, 1f);
+            Assert.IsFalse(float.IsNaN(p0.x) || float.IsNaN(p0.y) || float.IsNaN(p0.z), "t=0 produced NaN");
+            Assert.IsFalse(float.IsNaN(p1.x) || float.IsNaN(p1.y) || float.IsNaN(p1.z), "t=1 produced NaN");
+            Assert.Less(Vector3.Distance(head, p0), 0.0001f);
+            Assert.Less(Vector3.Distance(tail, p1), 0.0001f);
+
+            float maxRight = 0f;
+            float maxLeft = 0f;
+            for (int i = 0; i <= 96; i++)
+            {
+                float t = i / 96f;
+                Vector3 pt = BoardGeometry.EvaluateSnakeCurve(head, tail, t, 0.48f, 1f);
+                Assert.IsFalse(float.IsNaN(pt.x) || float.IsNaN(pt.y) || float.IsNaN(pt.z), $"NaN at t={t}");
+                float dx = pt.x - head.x;
+                if (dx > maxRight) maxRight = dx;
+                if (-dx > maxLeft) maxLeft = -dx;
+            }
+            Assert.Greater(maxRight, 0.35f, "Snake S-curve should bend prominently to one side.");
+            Assert.Greater(maxLeft, 0.35f, "Snake S-curve should bend prominently to the opposite side.");
+        }
+
         private static void AssertLink(BoardConfigData cfg, int start, int expectedEnd)
         {
             Assert.IsTrue(cfg.TryGetLinkAt(start, out BoardLinkData link, out _), $"Missing link at {start}");

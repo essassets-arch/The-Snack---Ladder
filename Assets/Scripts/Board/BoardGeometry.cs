@@ -149,30 +149,37 @@ namespace SnackAndLadder.Board
         }
 
         /// <summary>
-        /// Evaluates a playful S-curve cubic Bezier spline from a snake's head to its tail.
+        /// Evaluates a lush, playful cartoon S-wave slither spline from a snake's head (t=0) to its tail (t=1).
+        /// Short/medium snakes form a bold 2-bend S-curve; long snakes (dist >= 3.6) form a 3-bend slither.
+        /// Guarantees exact endpoints: EvaluateSnakeCurve(head, tail, 0) == head and (1) == tail.
         /// </summary>
         public static Vector3 EvaluateSnakeCurve(
             Vector3 headPos,
             Vector3 tailPos,
             float t,
-            float waveAmplitude = 0.65f,
-            float curveDirection = 1f)
+            float waveAmplitude = 0.50f,
+            float curveDirection = 1f,
+            float waveCycles = 0f)
         {
-            t = Mathf.Clamp01(t);
+            if (t <= 0f) return headPos;
+            if (t >= 1f) return tailPos;
+
             Vector3 delta = tailPos - headPos;
-            Vector3 perp = new Vector3(-delta.y, delta.x, 0f).normalized * (waveAmplitude * curveDirection);
-            Vector3 p0 = headPos;
-            Vector3 p1 = Vector3.Lerp(headPos, tailPos, 0.30f) + perp;
-            Vector3 p2 = Vector3.Lerp(headPos, tailPos, 0.70f) - perp;
-            Vector3 p3 = tailPos;
+            float dist = delta.magnitude;
+            if (dist < 0.0001f) return headPos;
 
-            float u = 1f - t;
-            float tt = t * t;
-            float uu = u * u;
-            float uuu = uu * u;
-            float ttt = tt * t;
+            Vector3 spinePos = Vector3.Lerp(headPos, tailPos, t);
+            Vector3 perp = new Vector3(-delta.y, delta.x, 0f) / dist;
 
-            return uuu * p0 + 3f * uu * t * p1 + 3f * u * tt * p2 + ttt * p3;
+            // Auto-pick expressive cartoon wave count: 2 full half-waves (classic S) for short/mid, 3 for long snakes
+            float cycles = waveCycles > 0.1f ? waveCycles : (dist >= 3.6f ? 3.0f : 2.0f);
+
+            // Clamp sin base >= 0 so IEEE-754 float precision near t=1 never feeds a tiny negative value to Mathf.Pow
+            float sinArch = Mathf.Max(0f, Mathf.Sin(t * Mathf.PI));
+            float envelope = Mathf.Pow(sinArch, 0.28f);
+            float lateralOffset = Mathf.Sin(t * Mathf.PI * cycles) * envelope * waveAmplitude * curveDirection;
+
+            return spinePos + perp * lateralOffset;
         }
 
         /// <summary>
@@ -182,14 +189,15 @@ namespace SnackAndLadder.Board
             Vector3 headPos,
             Vector3 tailPos,
             float t,
-            float waveAmplitude = 0.65f,
-            float curveDirection = 1f)
+            float waveAmplitude = 0.50f,
+            float curveDirection = 1f,
+            float waveCycles = 0f)
         {
             float eps = 0.01f;
             float t0 = Mathf.Clamp01(t - eps);
             float t1 = Mathf.Clamp01(t + eps);
-            Vector3 a = EvaluateSnakeCurve(headPos, tailPos, t0, waveAmplitude, curveDirection);
-            Vector3 b = EvaluateSnakeCurve(headPos, tailPos, t1, waveAmplitude, curveDirection);
+            Vector3 a = EvaluateSnakeCurve(headPos, tailPos, t0, waveAmplitude, curveDirection, waveCycles);
+            Vector3 b = EvaluateSnakeCurve(headPos, tailPos, t1, waveAmplitude, curveDirection, waveCycles);
             Vector3 dir = b - a;
             return dir.sqrMagnitude > 0.00001f ? dir.normalized : (tailPos - headPos).normalized;
         }

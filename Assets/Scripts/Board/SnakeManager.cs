@@ -14,8 +14,22 @@ namespace SnackAndLadder.Board
     {
         [SerializeField] private Sprite[] snakeHeadSprites = new Sprite[5];
         [SerializeField] private Sprite snakeHeadSprite; // Legacy fallback
-        [SerializeField] private int bodySegments = 72;
+        [SerializeField] private int bodySegments = 96;
         [SerializeField] private float targetHeadWorldWidth = 0.72f;
+
+        // Per-snake curve directions tuned so neighboring snakes bow cleanly away from adjacent ladders & snakes
+        private static readonly float[] SnakeCurveDirections =
+        {
+            1f,  // 0: 17->7  (bottom-center)
+            1f,  // 1: 54->34 (mid-right)
+            1f,  // 2: 62->19 (long left 3-bend slither)
+           -1f,  // 3: 87->49 (upper-right diagonal 3-bend slither)
+           -1f,  // 4: 95->75 (top-center, bows left away from 87)
+            1f,  // 5: 98->78 (top-left, bows right away from ladder 80->99)
+            1f,  // 6: 93->73 (top-right, bows right away from 87)
+            1f,  // 7: 33->14 (bottom-right)
+           -1f,  // 8: 46->26 (lower-center, bows left away from 54->34)
+        };
 
         private readonly List<SnakeVisualRig> _rigs = new List<SnakeVisualRig>();
         private float _idleTimer;
@@ -96,8 +110,11 @@ namespace SnackAndLadder.Board
         private void CreateSnakeVisual(int index, BoardLinkData data, Vector3 headPos, Vector3 tailPos, Sprite dotSprite)
         {
             float dist = Vector3.Distance(headPos, tailPos);
-            float waveAmp = Mathf.Clamp(dist * 0.16f, 0.32f, 0.72f);
-            float direction = (index % 2 == 0) ? 1f : -1f;
+            // Expressive cartoon S-wave amplitude: ~0.46-0.52 tiles for 2-row snakes, ~0.58-0.64 tiles for long snakes
+            float waveAmp = dist >= 3.6f
+                ? Mathf.Clamp(dist * 0.135f, 0.56f, 0.66f)
+                : Mathf.Clamp(dist * 0.22f, 0.44f, 0.54f);
+            float direction = SnakeCurveDirections[index % SnakeCurveDirections.Length];
 
             Color primary = SnackPalette.SnakePrimaryColors[index % SnackPalette.SnakePrimaryColors.Length];
             Color stripe = SnackPalette.SnakeBellyColors[index % SnackPalette.SnakeBellyColors.Length];
@@ -111,13 +128,13 @@ namespace SnackAndLadder.Board
 
             // Smooth, seamless plump 2.5D vinyl body running all the way from tail (s=segments) to head center (s=0)
             // Tucking s=0..2 directly behind the neck-free head guarantees zero visible gap at any curve angle!
-            int segments = Mathf.Max(60, bodySegments);
+            int segments = Mathf.Max(84, bodySegments);
             for (int s = segments; s >= 0; s--)
             {
                 float t = (float)s / segments;
                 Vector3 pt = BoardGeometry.EvaluateSnakeCurve(visualHeadPos, tailPos, t, waveAmp, direction);
-                // Organic smooth taper: plush neck (0.35) -> cute rounded tail tip (0.10)
-                float diameter = Mathf.Lerp(0.35f, 0.10f, Mathf.Pow(t, 1.22f));
+                // Organic smooth taper: plush neck (0.36) -> playful slender tail tip (0.09)
+                float diameter = Mathf.Lerp(0.36f, 0.09f, Mathf.Pow(t, 1.25f));
 
                 // Ground drop shadow
                 CreateCircle(root.transform, $"Sh_{s}", dotSprite, SnackPalette.SoftShadow,
@@ -143,9 +160,9 @@ namespace SnackAndLadder.Board
                 }
             }
 
-            // Friendly Smiling Neck-Free Cartoon Head — color-matched sprite rendered at pure Color.white!
-            Vector3 bodyDir = (tailPos - headPos).normalized;
-            float gentleTilt = Mathf.Clamp(bodyDir.x * -15f, -15f, 15f);
+            // Friendly Smiling Neck-Free Cartoon Head — playful upright tilt harmonizing with the neck curve!
+            Vector3 neckDir = BoardGeometry.EvaluateSnakeTangent(visualHeadPos, tailPos, 0.04f, waveAmp, direction);
+            float gentleTilt = Mathf.Clamp(neckDir.x * -18f, -18f, 18f);
             Quaternion baseRot = Quaternion.Euler(0f, 0f, gentleTilt);
 
             var headGo = new GameObject("SnakeHead");
