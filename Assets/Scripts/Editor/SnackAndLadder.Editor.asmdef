@@ -3,6 +3,8 @@
   "rootNamespace": "SnackAndLadder.Editor",
   "references": [
     "SnackAndLadder.Runtime",
+    "ESS.MultiGameNotifications",
+    "ESS.MultiGameNotifications.Editor",
     "UnityEngine.UI",
     "Unity.TextMeshPro",
     "Unity.TextMeshPro.Editor",
@@ -19,6 +21,11 @@
   "autoReferenced": true,
   "defineConstraints": [],
   "versionDefines": [
+    {
+      "name": "com.ess.multigame-notifications",
+      "expression": "",
+      "define": "ESS_MULTIGAME_NOTIFICATIONS"
+    },
     {
       "name": "com.google.ads.mobile",
       "expression": "",

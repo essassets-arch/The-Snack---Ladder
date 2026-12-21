@@ -15,10 +15,11 @@ dependencies {
     implementation 'com.unity3d.ads:unity-ads:4.22.0' // Assets/Scripts/Editor/UnityAdsMediationDependencies.xml:22
 // Android Resolver Dependencies End
 
-    // ESS Multi-Game Push Notifications (Firebase Android BoM 35.3.0 -> firebase-messaging + Play Integrity App Check)
+    // ESS Multi-Game Push Notifications + Google Analytics (GA4) via Firebase Android BoM 35.3.0
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'com.google.firebase:firebase-appcheck-playintegrity'
+    implementation 'com.google.firebase:firebase-analytics'
 **DEPS**}
 
 // Android Resolver Exclusions Start

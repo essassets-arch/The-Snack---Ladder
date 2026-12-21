@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4919ff78b31d4114097344e0e823ff8d, type: 3}
+  m_Name: ESSNotificationSettings
+  m_EditorClassIdentifier: ESS.MultiGameNotifications::ESS.MultiGameNotifications.Core.ESSNotificationSettings
+  GameDisplayName: The Snack & Ladder Multiplayer
+  ExpectedPackageName: com.emperorsmartsolutions.snackandladdermultiplayer
+  ExpectedFirebaseProjectId: ess-multigame-notifications
+  ExpectedFirebaseAppId: 1:403886749307:android:1efc5c0c0117d12e96d4de
+  BackendBaseUrl: https://push-api.emperorsmartsolutions.com
+  RegistrationEndpointPath: /api/v1/installations/register
+  RevocationEndpointPath: /api/v1/installations/revoke
+  TelemetryEndpointPath: /api/v1/events/ingest
+  AllowCleartextHttpInDevBuilds: 0
+  RequestTimeoutSeconds: 15
+  EnableNotifications: 1
+  EnableBackendRegistration: 1
+  EnableTelemetryReporting: 1
+  EnableDebugLogging: 0
+  ProviderPreference: 1
+  EnablePlayIntegrityAppCheck: 1
+  AllowDebugAppCheckInDevBuilds: 0
+  PermissionPromptMode: 0
+  DefaultChannelId: ess_snack_ladder_alerts
+  DefaultChannelName: The Snack & Ladder Multiplayer Alerts
+  DefaultChannelDescription: Daily rewards, events, and updates for The Snack & Ladder Multiplayer.
+  AllowedDeepLinkSchemes:
+  - essgame
+  - snackladder
+  - https
+  ReservedNonPushDeepLinkPrefixes:
+  - carromclash://oauth
+  MaxRetryAttempts: 5
+  InitialRetryDelaySeconds: 5
+  MaxRetryDelaySeconds: 300

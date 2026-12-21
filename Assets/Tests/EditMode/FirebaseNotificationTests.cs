@@ -1,7 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using SnackAndLadder.Notifications;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEngine;
+#if ESS_MULTIGAME_NOTIFICATIONS
+using ESS.GamePush;
+using ESS.MultiGameNotifications.Core;
+using ESS.MultiGameNotifications.Editor;
+#endif
 
 namespace SnackAndLadder.Tests.EditMode
 {
@@ -155,5 +165,79 @@ namespace SnackAndLadder.Tests.EditMode
             Assert.IsTrue(xml.Contains("<string name=\"project_id\" translatable=\"false\">ess-multigame-notifications</string>"));
             Assert.IsTrue(xml.Contains("<string name=\"google_storage_bucket\" translatable=\"false\">ess-multigame-notifications.firebasestorage.app</string>"));
         }
+
+#if ESS_MULTIGAME_NOTIFICATIONS
+        [Test]
+        public void EssPushSdk_SettingsAndReleaseProjectValidation_PassWithZeroErrorsAndWarnings()
+        {
+            ESSNotificationSettings settings = ScriptableObject.CreateInstance<ESSNotificationSettings>();
+            try
+            {
+                ESSGamePushBootstrap.ApplySnackAndLadderSettings(settings);
+
+                Assert.AreEqual("The Snack & Ladder Multiplayer", settings.GameDisplayName);
+                Assert.AreEqual("com.emperorsmartsolutions.snackandladdermultiplayer", settings.ExpectedPackageName);
+                Assert.AreEqual("ess-multigame-notifications", settings.ExpectedFirebaseProjectId);
+                Assert.AreEqual("1:403886749307:android:1efc5c0c0117d12e96d4de", settings.ExpectedFirebaseAppId);
+                Assert.AreEqual("https://push-api.emperorsmartsolutions.com", settings.BackendBaseUrl);
+                Assert.AreEqual("ess_snack_ladder_alerts", settings.DefaultChannelId);
+                Assert.IsTrue(settings.EnablePlayIntegrityAppCheck);
+                Assert.IsFalse(settings.AllowDebugAppCheckInDevBuilds);
+                Assert.AreEqual(ESSPushProviderPreference.NativeAndroidFidBridge, settings.ProviderPreference);
+                Assert.AreEqual(ESSPermissionPromptMode.ManualOnly, settings.PermissionPromptMode);
+                CollectionAssert.Contains(settings.AllowedDeepLinkSchemes, "snackladder");
+                CollectionAssert.Contains(settings.AllowedDeepLinkSchemes, "essgame");
+
+                string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+                string androidPkg = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+
+                ESSValidationReport report = ESSNotificationValidator.ValidateProjectSetup(
+                    settings,
+                    projectRoot,
+                    androidPkg,
+                    isReleaseBuild: true);
+
+                string issueDump = string.Join("\n", report.Issues.Select(i => $"[{i.Severity}] {i.Code}: {i.Message}"));
+                Assert.IsFalse(report.HasErrors, "Expected 0 ESS Push validation errors:\n" + issueDump);
+                Assert.IsFalse(report.HasWarnings, "Expected 0 ESS Push validation warnings:\n" + issueDump);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(settings);
+            }
+        }
+
+        [Test]
+        public void FirebaseNotificationManager_EssForegroundAndRegistrationCallbacks_DispatchCleanly()
+        {
+            var go = new GameObject("TestFirebaseNotificationManager");
+            try
+            {
+                var mgr = go.AddComponent<FirebaseNotificationManager>();
+                string observedToken = null;
+                IncomingPushNotification observedPush = null;
+
+                mgr.OnFcmTokenUpdated += t => observedToken = t;
+                mgr.OnNotificationReceived += p => observedPush = p;
+
+                mgr.HandleEssRegistrationUpdated("cFidSampleIdentifier123456", "Fid");
+                Assert.AreEqual("cFidSampleIdentifier123456", observedToken);
+                Assert.AreEqual("Fid", mgr.CurrentRegistrationType);
+                Assert.IsTrue(mgr.IsFirebaseReady);
+
+                var data = new Dictionary<string, string> { ["campaignId"] = "camp_weekend_01", ["deepLink"] = "snackladder://lobby" };
+                mgr.HandleEssForegroundNotification("Weekend Roll!", "Play 1 match now!", data);
+
+                Assert.IsNotNull(observedPush);
+                Assert.AreEqual("Weekend Roll!", observedPush.Title);
+                Assert.AreEqual("Play 1 match now!", observedPush.Body);
+                Assert.AreEqual("camp_weekend_01", observedPush.Data["campaignId"]);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+#endif
     }
 }

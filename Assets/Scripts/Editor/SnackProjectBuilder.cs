@@ -221,6 +221,25 @@ namespace SnackAndLadder.Editor
             }
         }
 
+        /// <summary>
+        /// Batch-mode entry point for CI/CLI signed Play Store AAB builds:
+        /// Unity.exe -batchmode -nographics -quit -projectPath . -executeMethod SnackAndLadder.Editor.SnackProjectBuilder.BuildSignedAndroidAabBatch
+        /// </summary>
+        public static void BuildSignedAndroidAabBatch()
+        {
+            try
+            {
+                string summary = BuildSignedAndroidAab();
+                Debug.Log($"[SnackProjectBuilder] {summary}");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[SnackProjectBuilder] BuildSignedAndroidAabBatch FAILED: {ex}");
+                EditorApplication.Exit(1);
+            }
+        }
+
         [MenuItem("Snack & Ladder/Prepare & Resolve Android Dependencies")]
         public static string PrepareAndResolveAndroidForBuild()
         {
@@ -296,11 +315,11 @@ namespace SnackAndLadder.Editor
             PlayerSettings.productName = SnackPalette.GameDisplayName;
             PlayerSettings.bundleVersion = "1.1.0";
 
-            // Android configuration (IL2CPP + ARM64, Min API 25 per Unity 6 LTS)
+            // Android configuration (IL2CPP + ARM64, Min API 26 for Firebase BoM 35.3.0 + Unity 6.6)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
             PlayerSettings.Android.bundleVersionCode = 2;
 

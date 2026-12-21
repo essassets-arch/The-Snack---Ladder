@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using SnackAndLadder.Analytics;
 using SnackAndLadder.Audio;
 using SnackAndLadder.Core;
 using SnackAndLadder.Dice;
@@ -310,8 +311,8 @@ namespace SnackAndLadder.UI
             _winnerOverlay = scrim;
 
             var plaque = SnackUiFactory.CreateWoodPlaque(scrim.transform, "WinnerCard", SnackPalette.CreamLight, 10f);
-            // Shifted cleanly upward so the small Native Advanced Overlay at bottom never overlaps Winner buttons
-            SetAnchored(plaque.root, new Vector2(0.18f, 0.195f), new Vector2(0.82f, 0.955f));
+            // Clean centered Victory Popup (zero bottom Native Overlay clutter; optional 30M Ad-Free Rewarded CTA inside)
+            SetAnchored(plaque.root, new Vector2(0.18f, 0.12f), new Vector2(0.82f, 0.90f));
 
             var crownBanner = SnackUiFactory.CreateHeaderRibbon(plaque.face, "CrownBanner", "WINNER!",
                 SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 40f);
@@ -607,6 +608,7 @@ namespace SnackAndLadder.UI
             RefreshWinnerAdFreeLabel();
             _winnerOverlay.SetActive(true);
             AdMobManager.Instance?.SetSurface(AdPlacementSurface.WinnerOverlay);
+            AnalyticsManager.Instance?.TrackScreenView("WinnerOverlay");
         }
 
         private void RefreshWinnerAdFreeLabel()

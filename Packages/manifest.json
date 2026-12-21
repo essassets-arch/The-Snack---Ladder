@@ -9,6 +9,7 @@
     }
   ],
   "dependencies": {
+    "com.ess.multigame-notifications": "file:../../../push-admin/packages/com.ess.multigame-notifications",
     "com.google.ads.mobile": "11.7.0",
     "com.unity.ai.navigation": "2.0.17",
     "com.unity.collab-proxy": "2.14.0",

@@ -96,17 +96,18 @@ namespace SnackAndLadder.Monetization
         public string UnityAdsAndroidInterstitialPlacementId = DefaultUnityAdsAndroidInterstitialPlacement;
         public string UnityAdsAndroidRewardedPlacementId = DefaultUnityAdsAndroidRewardedPlacement;
 
-        [Header("Per-Format Switches")]
+        [Header("Per-Format Switches (Streamlined Play-Session Timeline)")]
         public bool BannerEnabled = true;
         public bool InterstitialEnabled = true;
-        public bool RewardedInterstitialEnabled = true;
+        public bool RewardedInterstitialEnabled = false;
         public bool RewardedEnabled = true;
-        public bool NativeAdvancedEnabled = true;
-        public bool AppOpenEnabled = true;
+        public bool NativeAdvancedEnabled = false;
+        public bool AppOpenEnabled = false;
 
         [Header("Policy-Safe Balanced Pacing")]
-        [Min(1)] public int InterstitialEveryNMatches = 2;
+        [Min(1)] public int InterstitialEveryNMatches = 1;
         [Min(30)] public int InterstitialCooldownSeconds = 120;
+        public bool AllowInterstitialOnPlayAgain = true;
         [Min(1)] public int MaxInterstitialsPerSession = 8;
         [Min(0)] public int SuppressInterstitialAfterRewardedSeconds = 90;
         [Min(1)] public int RewardedInterstitialOfferEveryNMatches = 3;

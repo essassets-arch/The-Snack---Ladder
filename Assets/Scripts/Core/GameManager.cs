@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using SnackAndLadder.Analytics;
 using SnackAndLadder.Audio;
 using SnackAndLadder.Monetization;
 using SnackAndLadder.Notifications;
@@ -137,6 +138,10 @@ namespace SnackAndLadder.Core
             if (SettingsManager.Instance == null)
             {
                 new GameObject("SettingsManager").AddComponent<SettingsManager>();
+            }
+            if (AnalyticsManager.Instance == null)
+            {
+                AnalyticsManager.EnsureExists();
             }
             if (AdMobManager.Instance == null)
             {

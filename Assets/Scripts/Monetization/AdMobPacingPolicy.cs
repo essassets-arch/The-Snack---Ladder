@@ -113,7 +113,8 @@ namespace SnackAndLadder.Monetization
             return surface == AdPlacementSurface.MainLobby
                 || surface == AdPlacementSurface.ModeSelection
                 || surface == AdPlacementSurface.CharacterSelection
-                || surface == AdPlacementSurface.OnlineLobby;
+                || surface == AdPlacementSurface.OnlineLobby
+                || surface == AdPlacementSurface.Profile;
         }
 
         /// <summary>
@@ -190,8 +191,8 @@ namespace SnackAndLadder.Monetization
                 }
             }
 
-            // Respect 1-tap Play Again / Rematch: never drop a surprise Interstitial on instant rematch.
-            if (isQuickRematch)
+            // Respect config option for Play Again / Rematch interstitial eligibility.
+            if (isQuickRematch && !_config.AllowInterstitialOnPlayAgain)
             {
                 return PostMatchAdAction.None;
             }

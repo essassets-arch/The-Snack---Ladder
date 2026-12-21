@@ -16,6 +16,11 @@ using Firebase;
 using Firebase.Messaging;
 #endif
 
+#if ESS_MULTIGAME_NOTIFICATIONS
+using ESS.GamePush;
+using ESS.MultiGameNotifications.Core;
+#endif
+
 namespace SnackAndLadder.Notifications
 {
     public sealed class IncomingPushNotification
@@ -62,7 +67,20 @@ namespace SnackAndLadder.Notifications
 
         public FirebaseNotificationConfigData ActiveConfig => _config;
         public string CurrentFcmToken { get; private set; } = string.Empty;
-        public bool IsFirebaseReady => _firebaseReady;
+        public string CurrentRegistrationType { get; private set; } = string.Empty;
+        public bool IsFirebaseReady
+        {
+            get
+            {
+#if ESS_MULTIGAME_NOTIFICATIONS
+                if (ESSNotificationManager.Instance != null && ESSNotificationManager.Instance.IsInitialized)
+                {
+                    return true;
+                }
+#endif
+                return _firebaseReady;
+            }
+        }
 
         public bool IsSystemPermissionGranted
         {
@@ -212,12 +230,18 @@ namespace SnackAndLadder.Notifications
                 else
                 {
                     SyncTopicSubscriptions();
+#if ESS_MULTIGAME_NOTIFICATIONS
+                    ESSGamePushBootstrap.SyncUserOptInState(true);
+#endif
                     UIManager.Instance?.ShowToast("Notifications turned ON!");
                 }
             }
             else
             {
                 SyncTopicSubscriptions();
+#if ESS_MULTIGAME_NOTIFICATIONS
+                ESSGamePushBootstrap.SyncUserOptInState(false);
+#endif
                 UIManager.Instance?.ShowToast("Notifications turned OFF.");
             }
 
@@ -233,6 +257,9 @@ namespace SnackAndLadder.Notifications
                 callbacks.PermissionGranted += _ => EnqueueMainThread(() =>
                 {
                     SyncTopicSubscriptions();
+#if ESS_MULTIGAME_NOTIFICATIONS
+                    ESSGamePushBootstrap.NotifyPermissionGranted();
+#endif
                     OnNotificationStateChanged?.Invoke();
                     UIManager.Instance?.ShowToast("Alerts enabled!");
                 });
@@ -328,7 +355,16 @@ namespace SnackAndLadder.Notifications
                 return;
             }
 
-#if SNACK_FIREBASE_MESSAGING
+#if ESS_MULTIGAME_NOTIFICATIONS
+            // com.ess.multigame-notifications v1.1.0 manages FID registration (FirebaseMessaging.register()),
+            // Play Integrity App Check attestation, central backend sync, and foreground push delivery via
+            // ESSFirebaseMessagingService. NEVER invoke legacy FirebaseMessaging.getToken() while FID mode is active!
+            if (ESSNotificationManager.Instance != null && ESSNotificationManager.Instance.IsInitialized)
+            {
+                _firebaseReady = true;
+                OnNotificationStateChanged?.Invoke();
+            }
+#elif SNACK_FIREBASE_MESSAGING
             _firebaseInitializing = true;
             try
             {
@@ -410,7 +446,11 @@ namespace SnackAndLadder.Notifications
             bool userPref = SettingsManager.Instance == null || SettingsManager.Instance.NotificationsEnabled;
             NotificationTopicSyncAction action = _policy.DecideTopicSync(userPref, IsSystemPermissionGranted);
 
-#if SNACK_FIREBASE_MESSAGING
+#if ESS_MULTIGAME_NOTIFICATIONS
+            // In ESS Multi-Game Push v1.1.0 FID mode, audience targeting & opt-in state are managed centrally via
+            // /api/v1/installations/register and /api/v1/installations/revoke (not legacy client topic subscriptions).
+            _topicsSubscribed = action == NotificationTopicSyncAction.SubscribeAll;
+#elif SNACK_FIREBASE_MESSAGING
             if (!_firebaseReady || _config.DefaultTopics == null) return;
 
             FirebaseMessaging.TokenRegistrationOnInitEnabled = userPref;
@@ -468,7 +508,7 @@ namespace SnackAndLadder.Notifications
 #endif
         }
 
-#if !SNACK_FIREBASE_MESSAGING && UNITY_ANDROID && !UNITY_EDITOR
+#if !ESS_MULTIGAME_NOTIFICATIONS && !SNACK_FIREBASE_MESSAGING && UNITY_ANDROID && !UNITY_EDITOR
         private static void ApplyNativeAndroidFcmAutoInit(bool enabled)
         {
             try
@@ -608,6 +648,71 @@ namespace SnackAndLadder.Notifications
             });
         }
 #endif
+
+        /// <summary>
+        /// Invoked by ESSGamePushBootstrap when com.ess.multigame-notifications v1.1.0 finishes initializing.
+        /// </summary>
+        public void NotifyEssSdkInitialized(bool ready)
+        {
+            _firebaseReady = ready;
+            OnNotificationStateChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Invoked by ESSGamePushBootstrap when a Firebase Installation ID (FID) or token is registered.
+        /// </summary>
+        public void HandleEssRegistrationUpdated(string identifier, string registrationType)
+        {
+            CurrentFcmToken = identifier ?? string.Empty;
+            CurrentRegistrationType = registrationType ?? string.Empty;
+            _firebaseReady = true;
+            if (Debug.isDebugBuild)
+            {
+                Debug.Log($"[FirebaseNotifications] ESS {CurrentRegistrationType} registered ({NotificationPermissionPolicy.MaskTokenForDebugLog(CurrentFcmToken)}).");
+            }
+            OnFcmTokenUpdated?.Invoke(CurrentFcmToken);
+            OnNotificationStateChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Invoked by ESSGamePushBootstrap when ESSFirebaseMessagingService delivers a foreground push message.
+        /// Fires OnNotificationReceived and renders a non-intrusive in-app toast banner.
+        /// </summary>
+        public void HandleEssForegroundNotification(string title, string body, IDictionary<string, string> data)
+        {
+            var incoming = new IncomingPushNotification
+            {
+                Title = title ?? string.Empty,
+                Body = body ?? string.Empty
+            };
+
+            if (data != null)
+            {
+                foreach (var kv in data)
+                {
+                    if (!string.IsNullOrWhiteSpace(kv.Key))
+                    {
+                        incoming.Data[kv.Key] = kv.Value ?? string.Empty;
+                    }
+                }
+            }
+
+            OnNotificationReceived?.Invoke(incoming);
+
+            string toast = NotificationPermissionPolicy.FormatForegroundToast(incoming.Title, incoming.Body);
+            if (!string.IsNullOrEmpty(toast))
+            {
+                UIManager.Instance?.ShowToast(toast, 3.8f);
+            }
+        }
+
+        /// <summary>
+        /// Invoked by ESSGamePushBootstrap when Android OS notification permission changes on resume.
+        /// </summary>
+        public void NotifyEssPermissionChanged()
+        {
+            OnNotificationStateChanged?.Invoke();
+        }
 
         private static int GetAndroidSdkInt()
         {

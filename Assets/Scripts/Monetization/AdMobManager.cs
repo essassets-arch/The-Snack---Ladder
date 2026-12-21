@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Concurrent;
 using UnityEngine;
+using SnackAndLadder.Analytics;
 using SnackAndLadder.Audio;
 using SnackAndLadder.Core;
 using SnackAndLadder.UI;
@@ -219,6 +220,34 @@ namespace SnackAndLadder.Monetization
             {
                 HideNativeOverlay();
             }
+
+            // When starting/entering a match, silently preload the post-match Interstitial in the background
+            // while keeping zero ads on screen during gameplay.
+            if (surface == AdPlacementSurface.ActiveGameplay)
+            {
+                WarmupInterstitial();
+            }
+        }
+
+        /// <summary>
+        /// Proactively preloads AdMob + Unity Ads fallback Interstitials in the background when a match begins
+        /// so post-match BACK TO LOBBY / PLAY AGAIN transitions feel instant with zero wait.
+        /// </summary>
+        public void WarmupInterstitial()
+        {
+            if (_policy == null || _config == null || !_config.AdsEnabled || !_config.InterstitialEnabled) return;
+            if (!IsCurrentPlatformAllowed()) return;
+            if (_policy.IsAnyAdFreeActive(DateTime.UtcNow.Ticks)) return;
+
+            if (_sdkInitialized && !IsInterstitialReadyInternal())
+            {
+                LoadInterstitialAd();
+            }
+
+            if (_unityFallback != null && _unityFallback.IsInitialized && !_unityFallback.IsInterstitialReady)
+            {
+                _unityFallback.LoadInterstitial();
+            }
         }
 
         public void HideAllOverlaysImmediate()
@@ -289,7 +318,7 @@ namespace SnackAndLadder.Monetization
                 adToShow?.Destroy();
                 LoadRewardedAd();
 
-                CompleteRewardedOutcome(rewarded, onCompleted);
+                CompleteRewardedOutcome(rewarded, "admob", onCompleted);
             }
 
             adToShow.OnAdFullScreenContentClosed += () => EnqueueMainThread(() => Finish(earnedReward));
@@ -346,7 +375,7 @@ namespace SnackAndLadder.Monetization
             {
                 SetAudioDuckForAd(false);
                 _policy.SetFullScreenAdShowing(false, DateTime.UtcNow.Ticks);
-                CompleteRewardedOutcome(earned, onCompleted);
+                CompleteRewardedOutcome(earned, "unity_ads_fallback", onCompleted);
             });
 
             if (!started)
@@ -358,7 +387,7 @@ namespace SnackAndLadder.Monetization
             }
         }
 
-        private void CompleteRewardedOutcome(bool rewarded, Action<bool> onCompleted)
+        private void CompleteRewardedOutcome(bool rewarded, string network, Action<bool> onCompleted)
         {
             if (rewarded)
             {
@@ -367,6 +396,8 @@ namespace SnackAndLadder.Monetization
                 HideAllOverlaysImmediate();
                 OnAdFreeStateChanged?.Invoke();
                 int mins = _policy.GetRemainingAdFreeMinutes(DateTime.UtcNow.Ticks);
+                AnalyticsManager.Instance?.TrackAdImpression("rewarded", network);
+                AnalyticsManager.Instance?.TrackRewardedAdFreeEarned(mins, network);
                 UIManager.Instance?.ShowToast($"Ad-Free Pass active for {mins} minutes!");
             }
             else
@@ -443,6 +474,7 @@ namespace SnackAndLadder.Monetization
 
                     bool canRequest = ConsentInformation.CanRequestAds();
                     _unityFallback?.ApplyConsentMetaData(canRequest);
+                    AnalyticsManager.Instance?.ApplyConsent(canRequest, canRequest, canRequest);
                     if (canRequest && !_sdkInitialized)
                     {
                         InitializeMobileAdsSdk();
@@ -548,11 +580,13 @@ namespace SnackAndLadder.Monetization
                     // If consent was already obtained in a prior session, CanRequestAds() remains true.
                     if (ConsentInformation.CanRequestAds())
                     {
+                        AnalyticsManager.Instance?.ApplyConsent(true, true, true);
                         InitializeMobileAdsSdk();
                     }
                     else
                     {
                         // Allow retry later in session once connectivity returns.
+                        AnalyticsManager.Instance?.ApplyConsent(false, false, false);
                         _consentFlowStarted = false;
                     }
                     OnPrivacyOptionsAvailabilityChanged?.Invoke();
@@ -570,7 +604,12 @@ namespace SnackAndLadder.Monetization
 
                     if (ConsentInformation.CanRequestAds())
                     {
+                        AnalyticsManager.Instance?.ApplyConsent(true, true, true);
                         InitializeMobileAdsSdk();
+                    }
+                    else
+                    {
+                        AnalyticsManager.Instance?.ApplyConsent(false, false, false);
                     }
                 }));
             }));
@@ -579,8 +618,9 @@ namespace SnackAndLadder.Monetization
 
         private void InitializeMobileAdsSdk()
         {
-            // Forward Google UMP consent to Unity Ads (both Mediation Adapter and Direct Fallback) BEFORE MobileAds.Initialize!
+            // Forward Google UMP consent to Unity Ads (both Mediation Adapter and Direct Fallback) & GA4 BEFORE MobileAds.Initialize!
             bool useUnityTestMode = Application.isEditor || Debug.isDebugBuild || (_config != null && _config.ForceTestAds);
+            AnalyticsManager.Instance?.ApplyConsent(true, true, true);
             _unityFallback?.ApplyConsentMetaData(consented: true);
             _unityFallback?.Initialize(_config, useUnityTestMode);
 
@@ -799,6 +839,7 @@ namespace SnackAndLadder.Monetization
                 if (wasShown)
                 {
                     _policy.RecordInterstitialShown(now);
+                    AnalyticsManager.Instance?.TrackAdImpression("interstitial", "admob");
                 }
                 adToShow?.Destroy();
                 LoadInterstitialAd();
@@ -848,6 +889,7 @@ namespace SnackAndLadder.Monetization
                 if (wasShown)
                 {
                     _policy.RecordInterstitialShown(now);
+                    AnalyticsManager.Instance?.TrackAdImpression("interstitial", "unity_ads_fallback");
                 }
                 LoadInterstitialAd();
                 onContinue?.Invoke();
@@ -1176,6 +1218,11 @@ namespace SnackAndLadder.Monetization
 
                 if (state == AppState.Foreground)
                 {
+                    if (_config == null || !_config.AppOpenEnabled)
+                    {
+                        return;
+                    }
+
                     bool ready = _appOpenAd != null && _appOpenAd.CanShowAd();
                     if (_policy.CanShowAppOpenOnForeground(now, ready, _appOpenLoadedUtcTicks))
                     {

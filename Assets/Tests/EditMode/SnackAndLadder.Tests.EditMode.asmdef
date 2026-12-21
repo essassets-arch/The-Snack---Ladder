@@ -3,6 +3,9 @@
   "rootNamespace": "SnackAndLadder.Tests.EditMode",
   "references": [
     "SnackAndLadder.Runtime",
+    "SnackAndLadder.Editor",
+    "ESS.MultiGameNotifications",
+    "ESS.MultiGameNotifications.Editor",
     "Unity.Collections",
     "Unity.Netcode.Runtime",
     "UnityEngine.TestRunner",
@@ -21,6 +24,12 @@
   "defineConstraints": [
     "UNITY_INCLUDE_TESTS"
   ],
-  "versionDefines": [],
+  "versionDefines": [
+    {
+      "name": "com.ess.multigame-notifications",
+      "expression": "",
+      "define": "ESS_MULTIGAME_NOTIFICATIONS"
+    }
+  ],
   "noEngineReferences": false
 }

@@ -152,15 +152,16 @@
       to Unity Technologies is <strong>encrypted in transit</strong> using industry-standard TLS/DTLS encryption.
     </p>
 
-    <h2>3. Advertising, Push Notifications &amp; Consent Choices (Google AdMob, Unity Ads &amp; Firebase)</h2>
+    <h2>3. Advertising, Analytics, Push Notifications &amp; Consent Choices (Google AdMob, Unity Ads &amp; Firebase)</h2>
     <p>
-      To keep <strong>The Snack &amp; Ladder Multiplayer</strong> free to play on Android, we integrate
-      <strong>Google AdMob</strong> (operated by Google LLC) as our primary advertising network and
+      To keep <strong>The Snack &amp; Ladder Multiplayer</strong> free to play on Android and improve game stability,
+      we integrate <strong>Google AdMob</strong> (operated by Google LLC) as our primary advertising network,
       <strong>Unity Ads</strong> (operated by Unity Technologies) as our mediation and fallback ad partner
-      for Banner, Interstitial, and Rewarded formats outside active board turns. We also use
-      <strong>Firebase Cloud Messaging</strong> (operated by Google LLC) to deliver optional game-update
-      and event push notifications when you grant permission. When ads or notifications are active, these
-      services may automatically process:
+      for Banner, Interstitial, and Rewarded formats outside active board turns, <strong>Google Analytics for Firebase (GA4)</strong>
+      for consent-gated, privacy-safe usage and match analytics (zero personal contact info), and
+      <strong>Firebase Cloud Messaging</strong> (operated by Google LLC) with Play Integrity App Check to deliver
+      optional game-update and event push notifications when you grant permission. When ads, analytics, or notifications
+      are active, these services may automatically process:
     </p>
     <ul>
       <li><strong>Advertising Identifier:</strong> The Android Advertising ID (<code>com.google.android.gms.permission.AD_ID</code>), subject to your device privacy settings and regional consent choices.</li>
@@ -188,7 +189,7 @@
 
     <h2>5. Third-Party Service Providers</h2>
     <ul>
-      <li><strong>Google LLC (Google AdMob, UMP &amp; Firebase Cloud Messaging):</strong> Primary advertising delivery, ad mediation, measurement, fraud prevention, regional consent management, and optional push notifications on Android. Privacy Policy: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>.</li>
+      <li><strong>Google LLC (Google AdMob, UMP, Google Analytics for Firebase &amp; Firebase Cloud Messaging):</strong> Primary advertising delivery, ad mediation, consent-gated app analytics, fraud/integrity verification, regional consent management, and optional push notifications on Android. Privacy Policy: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>.</li>
       <li><strong>Unity Technologies (Unity Engine, Unity Gaming Services &amp; Unity Ads):</strong> Core runtime compatibility, optional Online Multiplayer rooms, encrypted Relay networking, and fallback/mediated advertising on Android. Privacy Policy: <a href="https://unity.com/legal/game-player-and-app-user-privacy-policy" target="_blank" rel="noopener noreferrer">https://unity.com/legal/game-player-and-app-user-privacy-policy</a>.</li>
     </ul>
 

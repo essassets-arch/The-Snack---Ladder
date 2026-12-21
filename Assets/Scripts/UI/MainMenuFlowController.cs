@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using SnackAndLadder.Analytics;
 using SnackAndLadder.Core;
 using SnackAndLadder.Monetization;
 using SnackAndLadder.Notifications;
@@ -127,6 +128,7 @@ namespace SnackAndLadder.UI
             }
 
             AdMobManager.Instance?.SetSurface(MapMenuSurface(screenId));
+            AnalyticsManager.Instance?.TrackScreenView(screenId.ToString());
 
             if (screenId == AppScreenId.MainLobby)
             {
@@ -503,7 +505,7 @@ namespace SnackAndLadder.UI
 
             var plaque = SnackUiFactory.CreateWoodPlaque(panel, "ProfileCard", SnackPalette.CreamLight, 10f);
             SetAnchored(plaque.root,
-                landscape ? new Vector2(0.10f, 0.06f) : new Vector2(0.05f, 0.06f),
+                landscape ? new Vector2(0.10f, 0.125f) : new Vector2(0.05f, 0.115f),
                 landscape ? new Vector2(0.90f, 0.865f) : new Vector2(0.95f, 0.875f));
             RectTransform card = plaque.face;
 

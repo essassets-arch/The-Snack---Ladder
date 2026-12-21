@@ -38,12 +38,13 @@ MonoBehaviour:
     UnityAdsAndroidRewardedPlacementId: BP_Rewarded_Android
     BannerEnabled: 1
     InterstitialEnabled: 1
-    RewardedInterstitialEnabled: 1
+    RewardedInterstitialEnabled: 0
     RewardedEnabled: 1
-    NativeAdvancedEnabled: 1
-    AppOpenEnabled: 1
-    InterstitialEveryNMatches: 2
+    NativeAdvancedEnabled: 0
+    AppOpenEnabled: 0
+    InterstitialEveryNMatches: 1
     InterstitialCooldownSeconds: 120
+    AllowInterstitialOnPlayAgain: 1
     MaxInterstitialsPerSession: 8
     SuppressInterstitialAfterRewardedSeconds: 90
     RewardedInterstitialOfferEveryNMatches: 3

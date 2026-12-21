@@ -12,6 +12,13 @@ using SnackAndLadder.Notifications;
 using UnityEditor.Android;
 #endif
 
+#if ESS_MULTIGAME_NOTIFICATIONS
+using ESS.GamePush;
+using ESS.GamePush.Editor;
+using ESS.MultiGameNotifications.Core;
+using ESS.MultiGameNotifications.Editor;
+#endif
+
 namespace SnackAndLadder.Editor
 {
     /// <summary>
@@ -116,9 +123,24 @@ namespace SnackAndLadder.Editor
                 gsStatus = "Assets/Plugins/Android/google-services.json not yet placed (drop Game #9 JSON there to enable live Firebase Push)";
             }
 
-            string sdkStatus = firebaseSdkDetected
+            string sdkStatus;
+#if ESS_MULTIGAME_NOTIFICATIONS
+            ESSNotificationSettings essSettings = ESSGamePushEditorHelper.EnsureSettingsAsset();
+            string projectRoot = Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
+            string androidPkg = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
+            ESSValidationReport essReport = ESSNotificationValidator.ValidateProjectSetup(essSettings, projectRoot, androidPkg, isReleaseBuild: true);
+            int essErrors = essReport.Issues.Count(i => i.Severity == ESSValidationSeverity.Error);
+            int essWarnings = essReport.Issues.Count(i => i.Severity == ESSValidationSeverity.Warning);
+            sdkStatus = $"com.ess.multigame-notifications v1.1.0 active (FID + Play Integrity App Check + Foreground Toast; validator errors={essErrors}, warnings={essWarnings})";
+            if (essErrors > 0)
+            {
+                Debug.LogError($"[FirebaseNotifications] ESS Push Validator errors: {string.Join("; ", essReport.Issues.Where(i => i.Severity == ESSValidationSeverity.Error).Select(i => $"{i.Code}: {i.Message}"))}");
+            }
+#else
+            sdkStatus = firebaseSdkDetected
                 ? "FirebaseMessaging C# SDK detected (SNACK_FIREBASE_MESSAGING active)"
                 : "Native Android FCM bridge active via Firebase BoM 35.3.0 (firebase-messaging + firebase-appcheck-playintegrity)";
+#endif
 
             string summary = $"{sdkStatus} | {gsStatus}";
             if (logResult)

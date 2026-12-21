@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Snack & Ladder Multiplayer custom main AndroidManifest.xml.
+  Mirrors Unity 6 default UnityManifest.xml (Application Entry = GameActivity) and adds
+  ESS Multi-Game Push Notifications (com.ess.multigame-notifications v1.1.0) FID mode,
+  default notification channel, and ESSFirebaseMessagingService blocks.
+  Unity still injects all activity attributes, orientation, AdMob APPLICATION_ID/AD_ID,
+  and INTERNET/ACCESS_NETWORK_STATE permissions cleanly during Gradle manifest merge.
+-->
+<manifest
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- ESS Push: Android 13+ (API 33+) runtime notification permission (prompted just-in-time in Lobby / Settings) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application android:usesCleartextTraffic="false">
+        <activity android:name="com.unity3d.player.UnityPlayerGameActivity"
+                  android:theme="@style/BaseUnityGameActivityTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="unityplayer.UnityActivity" android:value="true" />
+            <meta-data android:name="android.app.lib_name" android:value="game" />
+        </activity>
+
+        <!-- ESS Push: Firebase Installation ID (FID) registration mode (firebase-messaging 26.0.3 via BoM 35.3.0) -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+
+        <!-- ESS Push: default Android notification channel for The Snack & Ladder Multiplayer -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="ess_snack_ladder_alerts" />
+
+        <!-- Google Analytics (GA4): Consent Mode v2 privacy-first defaults until consent is confirmed -->
+        <meta-data
+            android:name="firebase_analytics_collection_enabled"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_analytics_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_storage"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_user_data"
+            android:value="false" />
+        <meta-data
+            android:name="google_analytics_default_allow_ad_personalization_signals"
+            android:value="false" />
+
+        <!-- ESS Push: shared Firebase Messaging Service from com.ess.multigame-notifications v1.1.0 -->
+        <service
+            android:name="com.ess.notifications.ESSFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

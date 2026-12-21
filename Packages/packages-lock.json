@@ -1,5 +1,11 @@
 {
   "dependencies": {
+    "com.ess.multigame-notifications": {
+      "version": "file:../../../push-admin/packages/com.ess.multigame-notifications",
+      "depth": 0,
+      "source": "local",
+      "dependencies": {}
+    },
     "com.google.ads.mobile": {
       "version": "11.7.0",
       "depth": 0,
@@ -50,7 +56,7 @@
       "dependencies": {}
     },
     "com.unity.external-dependency-manager": {
-      "version": "2.2.0",
+      "version": "2.1.1",
       "depth": 1,
       "source": "registry",
       "dependencies": {
@@ -261,7 +267,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.services.wire": {
-      "version": "1.7.0",
+      "version": "1.6.2",
       "depth": 1,
       "source": "registry",
       "dependencies": {
