@@ -59,4 +59,5 @@ Thumbs.db
 *.jks
 *.aab
 Keys/
+.backups/
 

@@ -18,6 +18,17 @@
   "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [],
-  "versionDefines": [],
+  "versionDefines": [
+    {
+      "name": "com.google.ads.mobile",
+      "expression": "",
+      "define": "SNACK_ADMOB_SDK"
+    },
+    {
+      "name": "com.google.firebase.messaging",
+      "expression": "",
+      "define": "SNACK_FIREBASE_MESSAGING"
+    }
+  ],
   "noEngineReferences": false
 }

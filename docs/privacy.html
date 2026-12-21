@@ -102,22 +102,24 @@
     <h1>Privacy Policy — The Snack &amp; Ladder Multiplayer</h1>
     <p class="meta">
       <strong>Package / Bundle ID:</strong> com.emperorsmartsolutions.snackandladdermultiplayer<br />
-      <strong>Effective Date:</strong> December 12, 2026 &nbsp;|&nbsp;
+      <strong>Effective Date:</strong> December 19, 2026 &nbsp;|&nbsp;
       <strong>Contact:</strong> <a href="mailto:emperorsmartsolutions@gmail.com">emperorsmartsolutions@gmail.com</a>
     </p>
 
     <p>
       Emperor Smart Solutions ("we", "our", or "us") built <strong>The Snack &amp; Ladder Multiplayer</strong>
       as a free mobile board game for Android and iOS. This Privacy Policy explains clearly what information
-      is stored locally on your device, what minimal data is processed if you choose to play Online Multiplayer,
-      and how you can manage or delete your data.
+      is stored locally on your device, what data is processed by Google AdMob to display ads, what minimal
+      data is processed if you choose to play Online Multiplayer, and how you can manage or delete your data.
     </p>
 
     <div class="highlight">
-      <strong>Summary:</strong> You can play Local Multiplayer and Play Against AI completely offline with
-      no account and no login required. We display <strong>no ads</strong>, offer
-      <strong>no in-app purchases</strong>, do <strong>not</strong> access the Advertising ID, and never sell
-      or share your personal information with third-party advertisers.
+      <strong>Summary:</strong> You can play Local Multiplayer and Play Against AI offline with no account
+      and no login required. On Android, the game is supported by <strong>Google AdMob</strong> and
+      <strong>Unity Ads</strong> fallback/mediation (with privacy consent controls and an optional ad-free
+      pass earned by watching a short reward video). We do <strong>not</strong> offer in-app purchases,
+      do <strong>not</strong> collect your real name, email, contacts, or GPS location, and never show
+      ads during active board gameplay.
     </div>
 
     <h2>1. Information Stored Locally on Your Device</h2>
@@ -140,56 +142,80 @@
       as our service provider strictly to support app functionality, stability, and optional online multiplayer:
     </p>
     <ul>
-      <li><strong>Device or Other Non-Advertising Identifiers:</strong> When the app runs, the Unity game engine and Unity Gaming Services Core automatically use a non-advertising device or app-scoped installation identifier (such as an installation ID or Android device identifier) strictly for core app functionality, multiplayer session reliability, and basic engine compatibility analytics. We do <strong>not</strong> access or collect the Android Advertising ID (<code>AD_ID</code>) or iOS IDFA.</li>
+      <li><strong>Device or Other Non-Advertising Identifiers:</strong> When the app runs, the Unity game engine and Unity Gaming Services Core automatically use a non-advertising device or app-scoped installation identifier (such as an installation ID or Android device identifier) strictly for core app functionality, multiplayer session reliability, and basic engine compatibility analytics.</li>
       <li><strong>Anonymous User ID (Online Multiplayer):</strong> If you enter <strong>Online Multiplayer</strong> (Private Room Code or Quick Match), an automatically generated pseudonymous Unity Player ID is used to join rooms, validate turns on the match authority, and support match reconnection. No email address, phone number, or password is required.</li>
       <li><strong>Display Nickname &amp; Character Choice (Online Multiplayer):</strong> Your chosen display nickname and snack avatar are temporarily shown to the other players inside your active online room so players can identify turns.</li>
       <li><strong>Transient Network Routing Data (Online Multiplayer):</strong> Standard network routing data (such as IP address) is processed temporarily by Unity Relay servers strictly to deliver encrypted multiplayer game packets.</li>
     </ul>
     <p>
       Online rooms do not include free-text chat, voice chat, or file sharing. All data transmitted off your device
-      to Unity Technologies is <strong>encrypted in transit</strong> using industry-standard TLS/DTLS encryption and is
-      never shared with third parties for advertising or cross-app tracking.
+      to Unity Technologies is <strong>encrypted in transit</strong> using industry-standard TLS/DTLS encryption.
     </p>
 
-    <h2>3. Data We Do NOT Collect</h2>
+    <h2>3. Advertising, Push Notifications &amp; Consent Choices (Google AdMob, Unity Ads &amp; Firebase)</h2>
+    <p>
+      To keep <strong>The Snack &amp; Ladder Multiplayer</strong> free to play on Android, we integrate
+      <strong>Google AdMob</strong> (operated by Google LLC) as our primary advertising network and
+      <strong>Unity Ads</strong> (operated by Unity Technologies) as our mediation and fallback ad partner
+      for Banner, Interstitial, and Rewarded formats outside active board turns. We also use
+      <strong>Firebase Cloud Messaging</strong> (operated by Google LLC) to deliver optional game-update
+      and event push notifications when you grant permission. When ads or notifications are active, these
+      services may automatically process:
+    </p>
     <ul>
-      <li>No real name, email address, phone number, or physical address is collected inside the game.</li>
-      <li>No Advertising ID (Android AD_ID / iOS IDFA) and no third-party advertising SDKs.</li>
-      <li>No precise or approximate GPS location.</li>
-      <li>No camera, microphone, photos, contacts, SMS, call logs, financial, or health data.</li>
-      <li>No cross-app tracking or behavioral profiling.</li>
+      <li><strong>Advertising Identifier:</strong> The Android Advertising ID (<code>com.google.android.gms.permission.AD_ID</code>), subject to your device privacy settings and regional consent choices.</li>
+      <li><strong>Push Notification Token (Optional):</strong> A pseudonymous Firebase Cloud Messaging (FCM) registration token used strictly to deliver optional update notifications to your device (<code>android.permission.POST_NOTIFICATIONS</code> on Android 13+).</li>
+      <li><strong>Coarse Location &amp; Network Data:</strong> IP address (used to estimate general country/region and prevent invalid traffic) and basic connection type.</li>
+      <li><strong>App Interaction &amp; Diagnostic Data:</strong> Ad impressions, clicks, video completion signals (to grant your optional 30-minute Ad-Free Pass), crash/performance diagnostics, and device model/OS version.</li>
+    </ul>
+    <p>
+      <strong>Your Privacy, Notification &amp; Consent Controls:</strong>
+    </p>
+    <ul>
+      <li>In regions where consent is required (including the EEA, UK, and regulated US states), we present Google's official User Messaging Platform (UMP) consent prompt before initializing ads, and you can update or withdraw consent anytime inside the game via <em>Settings &gt; Privacy &amp; Ads</em>.</li>
+      <li>You can turn push notifications on or off anytime inside the game via <em>Settings &gt; Notifications</em> or via your Android system settings under <em>Settings &gt; Apps &gt; The Snack &amp; Ladder Multiplayer &gt; Notifications</em>.</li>
+      <li>You can also opt out of personalized ads or reset/delete your Android Advertising ID at any time in your Android device under <em>Settings &gt; Privacy &gt; Ads</em>.</li>
+      <li>Learn how Google uses data from apps using AdMob and Firebase here: <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">https://policies.google.com/technologies/partner-sites</a> and <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>.</li>
     </ul>
 
-    <h2>4. Third-Party Service Providers</h2>
-    <p>
-      We rely solely on <strong>Unity Technologies (Unity Engine &amp; Unity Gaming Services)</strong> as our service
-      provider for core runtime compatibility and optional Online Multiplayer rooms and encrypted Relay networking.
-      You can review Unity's Privacy Policy here:
-      <a href="https://unity.com/legal/privacy-policy" target="_blank" rel="noopener noreferrer">https://unity.com/legal/privacy-policy</a>.
-    </p>
+    <h2>4. Data We Do NOT Collect</h2>
+    <ul>
+      <li>No real name, email address, phone number, or physical address is collected inside the game.</li>
+      <li>No precise GPS location.</li>
+      <li>No camera, microphone, photos, contacts, SMS, call logs, financial, or health data.</li>
+      <li>No in-app payment or credit card information.</li>
+    </ul>
 
-    <h2>5. Data Retention &amp; Deletion</h2>
+    <h2>5. Third-Party Service Providers</h2>
+    <ul>
+      <li><strong>Google LLC (Google AdMob, UMP &amp; Firebase Cloud Messaging):</strong> Primary advertising delivery, ad mediation, measurement, fraud prevention, regional consent management, and optional push notifications on Android. Privacy Policy: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>.</li>
+      <li><strong>Unity Technologies (Unity Engine, Unity Gaming Services &amp; Unity Ads):</strong> Core runtime compatibility, optional Online Multiplayer rooms, encrypted Relay networking, and fallback/mediated advertising on Android. Privacy Policy: <a href="https://unity.com/legal/game-player-and-app-user-privacy-policy" target="_blank" rel="noopener noreferrer">https://unity.com/legal/game-player-and-app-user-privacy-policy</a>.</li>
+    </ul>
+
+    <h2>6. Data Retention &amp; Deletion</h2>
     <ul>
       <li><strong>Local Device Data:</strong> You can delete saved match data anytime from <em>Settings &gt; Clear Saved Match</em>, or clear all local app data via your device's system settings or by uninstalling the game.</li>
+      <li><strong>Advertising Preferences:</strong> You can reset or delete your Android Advertising ID via Android system settings, or update ad consent preferences via <em>Settings &gt; Privacy &amp; Ads</em>.</li>
       <li><strong>Online Multiplayer Data:</strong> Online room rosters and match state are temporary and expire automatically once a match session ends.</li>
       <li><strong>Deletion Requests:</strong> If you would like us to delete any Unity Anonymous Player ID, device/installation identifier record, or any support email you have sent us, email <a href="mailto:emperorsmartsolutions@gmail.com">emperorsmartsolutions@gmail.com</a> with the subject <em>"Data Deletion Request — The Snack &amp; Ladder Multiplayer"</em>. We process verified deletion requests within 7 business days.</li>
     </ul>
 
-    <h2>6. Children's Privacy</h2>
+    <h2>7. Children's Privacy</h2>
     <p>
       <strong>The Snack &amp; Ladder Multiplayer</strong> is intended for a general audience aged 13 and older.
-      We do not knowingly collect personal information from children under 13. If you are a parent or guardian
-      and believe your child under 13 has provided personal information to us, please contact us at
+      We do not knowingly collect personal information from children under 13 and configure AdMob content
+      ratings accordingly. If you are a parent or guardian and believe your child under 13 has provided
+      personal information to us, please contact us at
       <a href="mailto:emperorsmartsolutions@gmail.com">emperorsmartsolutions@gmail.com</a> and we will promptly remove it.
     </p>
 
-    <h2>7. Changes to This Privacy Policy</h2>
+    <h2>8. Changes to This Privacy Policy</h2>
     <p>
       We may update this Privacy Policy from time to time to reflect app improvements or legal requirements.
       Any updates will be posted on this page with an updated Effective Date.
     </p>
 
-    <h2>8. Contact Us</h2>
+    <h2>9. Contact Us</h2>
     <p>
       If you have any questions about this Privacy Policy or your privacy rights (including under India's DPDP Act or GDPR), please contact:<br />
       <strong>Emperor Smart Solutions</strong><br />

@@ -12,8 +12,8 @@
 - PlayMode tests: `unity command test run --mode playmode --async-tests true --project-path "D:\Snakes and ladders\The Snack & Ladder"`
 
 ## Non-Negotiable Local Rules
-1. Keep v1 pure per Section 18: zero power-ups, zero shops, zero currencies, zero ads, zero pay-to-win.
-2. Never hardcode tile coordinates or snake/ladder links outside `BoardGeometry.cs` and `DefaultBoardConfig.asset`.
-3. Separate rules (`GameRules.cs`) from animations (`PlayerController.cs` / `AnimationManager.cs`) and UI (`UIManager.cs`).
+1. Keep classic gameplay 100% pure & fair: zero power-ups, zero shops, zero currencies, zero pay-to-win. Android monetization uses policy-safe Google AdMob (`Assets/Scripts/Monetization/` + `DefaultAdMobConfig.asset`) with ZERO ads during active gameplay and opt-in Ad-Free Time Pass rewards only.
+2. Never hardcode tile coordinates, snake/ladder links, or AdMob Unit IDs outside `BoardGeometry.cs`, `DefaultBoardConfig.asset`, and `AdMobConfigSO.cs` / `DefaultAdMobConfig.asset`.
+3. Separate rules (`GameRules.cs`) from animations (`PlayerController.cs` / `AnimationManager.cs`), monetization (`AdMobManager.cs` / `AdMobPacingPolicy.cs`), and UI (`UIManager.cs`).
 4. Always use `InputSystemUIInputModule` (never `StandaloneInputModule`) and fully qualify `UnityEngine.UI.Image` / `UnityEngine.UI.Button`.
 5. Keep `docs/00-MEMORY-MAP.md` and `docs/04-DECISIONS-AND-FIX-LOG.md` updated whenever scenes, scripts, or contracts change.

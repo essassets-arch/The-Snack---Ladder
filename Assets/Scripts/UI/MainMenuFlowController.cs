@@ -4,6 +4,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using SnackAndLadder.Core;
+using SnackAndLadder.Monetization;
+using SnackAndLadder.Notifications;
 using SnackAndLadder.Players;
 using SnackAndLadder.Saving;
 using SnackAndLadder.Settings;
@@ -30,6 +32,8 @@ namespace SnackAndLadder.UI
 
         // Live dynamic UI bindings
         private UnityEngine.UI.Button _resumeMatchBtn;
+        private UnityEngine.UI.Button _lobbyAdFreeBtn;
+        private TextMeshProUGUI _lobbyAdFreeLabel;
         private TextMeshProUGUI _lobbyGreetingText;
         private UnityEngine.UI.Image _lobbyAvatarImage;
         private UnityEngine.UI.Image _lobbyAvatarDisc;
@@ -45,6 +49,7 @@ namespace SnackAndLadder.UI
         private TextMeshProUGUI _sfxToggleLabel;
         private TextMeshProUGUI _hapticsToggleLabel;
         private TextMeshProUGUI _speedToggleLabel;
+        private TextMeshProUGUI _notificationsToggleLabel;
         private TextMeshProUGUI _welcomePromptText;
         private int _selectedProfileAvatarIndex;
 
@@ -64,11 +69,32 @@ namespace SnackAndLadder.UI
             UIManager.EnsureExists();
             OrientationManager.Instance?.SetPortraitMode();
 
+            if (AdMobManager.Instance != null)
+            {
+                AdMobManager.Instance.OnAdFreeStateChanged += RefreshLobbyAdFreeButton;
+            }
+            if (FirebaseNotificationManager.Instance != null)
+            {
+                FirebaseNotificationManager.Instance.OnNotificationStateChanged += RefreshSettingsState;
+            }
+
             LoadFallbackArtIfNeeded();
             BuildAllMenuPanels(IsLandscapeNow());
 
             AppScreenId target = GameManager.Instance != null ? GameManager.Instance.InitialMainMenuScreen : AppScreenId.MainLobby;
             ShowScreen(target);
+        }
+
+        private void OnDestroy()
+        {
+            if (AdMobManager.Instance != null)
+            {
+                AdMobManager.Instance.OnAdFreeStateChanged -= RefreshLobbyAdFreeButton;
+            }
+            if (FirebaseNotificationManager.Instance != null)
+            {
+                FirebaseNotificationManager.Instance.OnNotificationStateChanged -= RefreshSettingsState;
+            }
         }
 
         private void Update()
@@ -100,11 +126,28 @@ namespace SnackAndLadder.UI
                 if (kv.Value != null) kv.Value.SetActive(kv.Key == screenId);
             }
 
-            if (screenId == AppScreenId.MainLobby) RefreshLobbyState();
+            AdMobManager.Instance?.SetSurface(MapMenuSurface(screenId));
+
+            if (screenId == AppScreenId.MainLobby)
+            {
+                RefreshLobbyState();
+                FirebaseNotificationManager.Instance?.TryPromptJustInTimeInLobby();
+            }
             else if (screenId == AppScreenId.PlayerProfile) RefreshProfileState();
             else if (screenId == AppScreenId.Settings) RefreshSettingsState();
             else if (screenId == AppScreenId.GuestLogin) RefreshGuestInput();
         }
+
+        private static AdPlacementSurface MapMenuSurface(AppScreenId screenId) => screenId switch
+        {
+            AppScreenId.Welcome => AdPlacementSurface.Welcome,
+            AppScreenId.GuestLogin => AdPlacementSurface.GuestLogin,
+            AppScreenId.MainLobby => AdPlacementSurface.MainLobby,
+            AppScreenId.ModeSelection => AdPlacementSurface.ModeSelection,
+            AppScreenId.PlayerProfile => AdPlacementSurface.Profile,
+            AppScreenId.Settings => AdPlacementSurface.Settings,
+            _ => AdPlacementSurface.MainLobby
+        };
 
         private void BuildAllMenuPanels(bool landscape)
         {
@@ -258,50 +301,62 @@ namespace SnackAndLadder.UI
 
             if (landscape)
             {
-                // Left Showcase Column: Logo + Bespoke 2.5D Game Title Wordmark + 4 Mascot Medallions
-                CreateResponsiveLogo(panel, new Vector2(0.09f, 0.45f), new Vector2(0.43f, 0.865f));
+                // Left Showcase Column: Logo + Bespoke 2.5D Game Title Wordmark + 4 Mascot Medallions (clear above bottom banner)
+                CreateResponsiveLogo(panel, new Vector2(0.09f, 0.49f), new Vector2(0.43f, 0.875f));
 
-                CreateTitleWordmark(panel, new Vector2(0.025f, 0.205f), new Vector2(0.495f, 0.455f));
+                CreateTitleWordmark(panel, new Vector2(0.025f, 0.27f), new Vector2(0.495f, 0.495f));
 
-                BuildMascotParade(panel, new Vector2(0.05f, 0.04f), new Vector2(0.47f, 0.195f));
+                BuildMascotParade(panel, new Vector2(0.05f, 0.125f), new Vector2(0.47f, 0.260f));
 
-                // Right Action Plaque: ONE Hero PLAY Button + Conditional Resume
+                // Right Action Plaque: ONE Hero PLAY Button + Conditional Resume + Optional 30M Ad-Free Reward
                 var actionPlaque = SnackUiFactory.CreateWoodPlaque(panel, "HeroActionPlaque", SnackPalette.CreamLight, 10f);
-                SetAnchored(actionPlaque.root, new Vector2(0.51f, 0.12f), new Vector2(0.96f, 0.82f));
+                SetAnchored(actionPlaque.root, new Vector2(0.51f, 0.125f), new Vector2(0.96f, 0.855f));
 
                 var tagline = SnackUiFactory.CreateText(actionPlaque.face, "HeroTagline",
                     "Classic 10x10 Snakes & Ladders\nLocal, AI & Online Multiplayer!",
-                    26f, SnackPalette.InkBrown);
-                SetAnchored(tagline.rectTransform, new Vector2(0.08f, 0.68f), new Vector2(0.92f, 0.90f));
+                    24f, SnackPalette.InkBrown);
+                SetAnchored(tagline.rectTransform, new Vector2(0.08f, 0.74f), new Vector2(0.92f, 0.94f));
 
                 var playBtn = SnackUiFactory.CreateCartoonButton(actionPlaque.face, "HeroPlayButton", "PLAY",
-                    SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 62f);
-                SetAnchored(playBtn.GetComponent<RectTransform>(), new Vector2(0.08f, 0.34f), new Vector2(0.92f, 0.63f));
+                    SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 58f);
+                SetAnchored(playBtn.GetComponent<RectTransform>(), new Vector2(0.08f, 0.43f), new Vector2(0.92f, 0.71f));
                 playBtn.onClick.AddListener(() => ShowScreen(AppScreenId.ModeSelection));
 
                 _resumeMatchBtn = SnackUiFactory.CreateCartoonButton(actionPlaque.face, "ResumeSavedBtn", "RESUME SAVED MATCH",
-                    SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 28f);
-                SetAnchored(_resumeMatchBtn.GetComponent<RectTransform>(), new Vector2(0.10f, 0.11f), new Vector2(0.90f, 0.27f));
+                    SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 26f);
+                SetAnchored(_resumeMatchBtn.GetComponent<RectTransform>(), new Vector2(0.10f, 0.24f), new Vector2(0.90f, 0.39f));
                 _resumeMatchBtn.onClick.AddListener(HandleResumeSavedMatch);
+
+                _lobbyAdFreeBtn = SnackUiFactory.CreateCartoonButton(actionPlaque.face, "AdFreeRewardBtn", "WATCH AD: 30M AD-FREE",
+                    SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 22f);
+                SetAnchored(_lobbyAdFreeBtn.GetComponent<RectTransform>(), new Vector2(0.12f, 0.06f), new Vector2(0.88f, 0.20f));
+                _lobbyAdFreeLabel = _lobbyAdFreeBtn.GetComponentInChildren<TextMeshProUGUI>();
+                _lobbyAdFreeBtn.onClick.AddListener(HandleWatchRewardedAdFree);
             }
             else
             {
-                // Portrait Stacked Hero Stage
-                CreateResponsiveLogo(panel, new Vector2(0.22f, 0.645f), new Vector2(0.78f, 0.875f));
+                // Portrait Stacked Hero Stage (leaves clean >=12dp margin at bottom for Adaptive Banner)
+                CreateResponsiveLogo(panel, new Vector2(0.22f, 0.665f), new Vector2(0.78f, 0.875f));
 
-                CreateTitleWordmark(panel, new Vector2(0.04f, 0.465f), new Vector2(0.96f, 0.645f));
+                CreateTitleWordmark(panel, new Vector2(0.04f, 0.50f), new Vector2(0.96f, 0.665f));
 
-                BuildMascotParade(panel, new Vector2(0.07f, 0.355f), new Vector2(0.93f, 0.465f));
+                BuildMascotParade(panel, new Vector2(0.07f, 0.40f), new Vector2(0.93f, 0.498f));
 
                 var playBtn = SnackUiFactory.CreateCartoonButton(panel, "HeroPlayButton", "PLAY",
-                    SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 62f);
-                SetAnchored(playBtn.GetComponent<RectTransform>(), new Vector2(0.10f, 0.19f), new Vector2(0.90f, 0.32f));
+                    SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 60f);
+                SetAnchored(playBtn.GetComponent<RectTransform>(), new Vector2(0.10f, 0.265f), new Vector2(0.90f, 0.382f));
                 playBtn.onClick.AddListener(() => ShowScreen(AppScreenId.ModeSelection));
 
                 _resumeMatchBtn = SnackUiFactory.CreateCartoonButton(panel, "ResumeSavedBtn", "RESUME SAVED MATCH",
-                    SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 30f);
-                SetAnchored(_resumeMatchBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.08f), new Vector2(0.86f, 0.16f));
+                    SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 28f);
+                SetAnchored(_resumeMatchBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.185f), new Vector2(0.86f, 0.250f));
                 _resumeMatchBtn.onClick.AddListener(HandleResumeSavedMatch);
+
+                _lobbyAdFreeBtn = SnackUiFactory.CreateCartoonButton(panel, "AdFreeRewardBtn", "WATCH AD: 30M AD-FREE",
+                    SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 24f);
+                SetAnchored(_lobbyAdFreeBtn.GetComponent<RectTransform>(), new Vector2(0.16f, 0.112f), new Vector2(0.84f, 0.172f));
+                _lobbyAdFreeLabel = _lobbyAdFreeBtn.GetComponentInChildren<TextMeshProUGUI>();
+                _lobbyAdFreeBtn.onClick.AddListener(HandleWatchRewardedAdFree);
             }
         }
 
@@ -341,8 +396,8 @@ namespace SnackAndLadder.UI
             var stack = new GameObject("ModeCards", typeof(RectTransform));
             stack.transform.SetParent(panel, false);
             SetAnchored(stack.GetComponent<RectTransform>(),
-                landscape ? new Vector2(0.04f, 0.08f) : new Vector2(0.06f, 0.10f),
-                landscape ? new Vector2(0.96f, 0.85f) : new Vector2(0.94f, 0.86f));
+                landscape ? new Vector2(0.04f, 0.125f) : new Vector2(0.06f, 0.125f),
+                landscape ? new Vector2(0.96f, 0.855f) : new Vector2(0.94f, 0.865f));
 
             if (landscape)
             {
@@ -523,10 +578,10 @@ namespace SnackAndLadder.UI
                 landscape ? new Vector2(0.84f, 0.865f) : new Vector2(0.95f, 0.875f));
             RectTransform card = plaque.face;
 
-            var musicLbl = SnackUiFactory.CreateText(card, "MusicLbl", "MUSIC VOLUME", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(musicLbl.rectTransform, new Vector2(0.06f, 0.84f), new Vector2(0.60f, 0.92f));
+            var musicLbl = SnackUiFactory.CreateText(card, "MusicLbl", "MUSIC VOLUME", 24f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(musicLbl.rectTransform, new Vector2(0.06f, 0.85f), new Vector2(0.60f, 0.93f));
             var musicMuteBtn = SnackUiFactory.CreateCartoonButton(card, "MusicMuteBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 22f);
-            SetAnchored(musicMuteBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.84f), new Vector2(0.94f, 0.92f));
+            SetAnchored(musicMuteBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.85f), new Vector2(0.94f, 0.93f));
             _musicToggleLabel = musicMuteBtn.GetComponentInChildren<TextMeshProUGUI>();
             musicMuteBtn.onClick.AddListener(() =>
             {
@@ -536,13 +591,13 @@ namespace SnackAndLadder.UI
             });
 
             _musicSlider = SnackUiFactory.CreateSlider(card, "MusicSlider", SnackPalette.WarmOrange);
-            SetAnchored(_musicSlider.GetComponent<RectTransform>(), new Vector2(0.06f, 0.75f), new Vector2(0.94f, 0.82f));
+            SetAnchored(_musicSlider.GetComponent<RectTransform>(), new Vector2(0.06f, 0.77f), new Vector2(0.94f, 0.835f));
             _musicSlider.onValueChanged.AddListener(v => SettingsManager.Instance?.SetMusicVolume(v));
 
-            var sfxLbl = SnackUiFactory.CreateText(card, "SfxLbl", "SOUND EFFECTS", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(sfxLbl.rectTransform, new Vector2(0.06f, 0.63f), new Vector2(0.60f, 0.71f));
+            var sfxLbl = SnackUiFactory.CreateText(card, "SfxLbl", "SOUND EFFECTS", 24f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(sfxLbl.rectTransform, new Vector2(0.06f, 0.66f), new Vector2(0.60f, 0.74f));
             var sfxMuteBtn = SnackUiFactory.CreateCartoonButton(card, "SfxMuteBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 22f);
-            SetAnchored(sfxMuteBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.63f), new Vector2(0.94f, 0.71f));
+            SetAnchored(sfxMuteBtn.GetComponent<RectTransform>(), new Vector2(0.68f, 0.66f), new Vector2(0.94f, 0.74f));
             _sfxToggleLabel = sfxMuteBtn.GetComponentInChildren<TextMeshProUGUI>();
             sfxMuteBtn.onClick.AddListener(() =>
             {
@@ -552,13 +607,13 @@ namespace SnackAndLadder.UI
             });
 
             _sfxSlider = SnackUiFactory.CreateSlider(card, "SfxSlider", SnackPalette.SkyBlue);
-            SetAnchored(_sfxSlider.GetComponent<RectTransform>(), new Vector2(0.06f, 0.54f), new Vector2(0.94f, 0.61f));
+            SetAnchored(_sfxSlider.GetComponent<RectTransform>(), new Vector2(0.06f, 0.58f), new Vector2(0.94f, 0.645f));
             _sfxSlider.onValueChanged.AddListener(v => SettingsManager.Instance?.SetSfxVolume(v));
 
-            var hapLbl = SnackUiFactory.CreateText(card, "HapLbl", "VIBRATION", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(hapLbl.rectTransform, new Vector2(0.06f, 0.40f), new Vector2(0.60f, 0.49f));
-            var hapBtn = SnackUiFactory.CreateCartoonButton(card, "HapBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 24f);
-            SetAnchored(hapBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.40f), new Vector2(0.94f, 0.49f));
+            var hapLbl = SnackUiFactory.CreateText(card, "HapLbl", "VIBRATION", 24f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(hapLbl.rectTransform, new Vector2(0.06f, 0.46f), new Vector2(0.60f, 0.54f));
+            var hapBtn = SnackUiFactory.CreateCartoonButton(card, "HapBtn", "ON", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 22f);
+            SetAnchored(hapBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.46f), new Vector2(0.94f, 0.54f));
             _hapticsToggleLabel = hapBtn.GetComponentInChildren<TextMeshProUGUI>();
             hapBtn.onClick.AddListener(() =>
             {
@@ -567,10 +622,10 @@ namespace SnackAndLadder.UI
                 RefreshSettingsState();
             });
 
-            var spdLbl = SnackUiFactory.CreateText(card, "SpdLbl", "GAME SPEED", 26f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
-            SetAnchored(spdLbl.rectTransform, new Vector2(0.06f, 0.25f), new Vector2(0.60f, 0.34f));
-            var spdBtn = SnackUiFactory.CreateCartoonButton(card, "SpdBtn", "NORMAL", SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 24f);
-            SetAnchored(spdBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.25f), new Vector2(0.94f, 0.34f));
+            var spdLbl = SnackUiFactory.CreateText(card, "SpdLbl", "GAME SPEED", 24f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(spdLbl.rectTransform, new Vector2(0.06f, 0.34f), new Vector2(0.60f, 0.42f));
+            var spdBtn = SnackUiFactory.CreateCartoonButton(card, "SpdBtn", "NORMAL", SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 22f);
+            SetAnchored(spdBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.34f), new Vector2(0.94f, 0.42f));
             _speedToggleLabel = spdBtn.GetComponentInChildren<TextMeshProUGUI>();
             spdBtn.onClick.AddListener(() =>
             {
@@ -579,14 +634,41 @@ namespace SnackAndLadder.UI
                 RefreshSettingsState();
             });
 
+            var notifLbl = SnackUiFactory.CreateText(card, "NotifLbl", "NOTIFICATIONS", 24f, SnackPalette.InkBrown, TextAlignmentOptions.MidlineLeft);
+            SetAnchored(notifLbl.rectTransform, new Vector2(0.06f, 0.22f), new Vector2(0.60f, 0.30f));
+            var notifBtn = SnackUiFactory.CreateCartoonButton(card, "NotifBtn", "ON", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 22f);
+            SetAnchored(notifBtn.GetComponent<RectTransform>(), new Vector2(0.64f, 0.22f), new Vector2(0.94f, 0.30f));
+            _notificationsToggleLabel = notifBtn.GetComponentInChildren<TextMeshProUGUI>();
+            notifBtn.onClick.AddListener(() =>
+            {
+                bool currentOn = FirebaseNotificationManager.Instance != null
+                    ? FirebaseNotificationManager.Instance.AreNotificationsEffectivelyEnabled
+                    : (SettingsManager.Instance != null && SettingsManager.Instance.NotificationsEnabled);
+                bool nextState = !currentOn;
+                if (FirebaseNotificationManager.Instance != null)
+                {
+                    FirebaseNotificationManager.Instance.SetUserNotificationsEnabled(nextState);
+                }
+                else
+                {
+                    SettingsManager.Instance?.SetNotificationsEnabled(nextState);
+                }
+                RefreshSettingsState();
+            });
+
             var clearSaveBtn = SnackUiFactory.CreateCartoonButton(card, "ClearSaveBtn", "CLEAR SAVED MATCH",
-                SnackPalette.CoralRed, SnackPalette.CoralRedDark, Color.white, 26f);
-            SetAnchored(clearSaveBtn.GetComponent<RectTransform>(), new Vector2(0.14f, 0.06f), new Vector2(0.86f, 0.18f));
+                SnackPalette.CoralRed, SnackPalette.CoralRedDark, Color.white, 22f);
+            SetAnchored(clearSaveBtn.GetComponent<RectTransform>(), new Vector2(0.06f, 0.05f), new Vector2(0.48f, 0.165f));
             clearSaveBtn.onClick.AddListener(() =>
             {
                 SaveManager.Instance?.ClearSavedMatch();
                 UIManager.Instance?.ShowToast("Saved match cleared!");
             });
+
+            var privacyBtn = SnackUiFactory.CreateCartoonButton(card, "PrivacySettingsBtn", "PRIVACY & ADS",
+                SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 22f);
+            SetAnchored(privacyBtn.GetComponent<RectTransform>(), new Vector2(0.52f, 0.05f), new Vector2(0.94f, 0.165f));
+            privacyBtn.onClick.AddListener(() => AdMobManager.Instance?.ShowPrivacyOptionsOrPolicy());
         }
 
         private void BuildTopHeader(Transform parent, string title, bool landscape, Action onBack)
@@ -668,6 +750,30 @@ namespace SnackAndLadder.UI
                 bool hasSave = SaveManager.Instance != null && SaveManager.Instance.HasValidSavedMatch();
                 _resumeMatchBtn.gameObject.SetActive(hasSave);
             }
+            RefreshLobbyAdFreeButton();
+        }
+
+        private void RefreshLobbyAdFreeButton()
+        {
+            if (_lobbyAdFreeLabel == null) return;
+            AdMobManager ads = AdMobManager.Instance;
+            if (ads != null && ads.RemainingAdFreeMinutes > 0)
+            {
+                _lobbyAdFreeLabel.text = $"AD-FREE ACTIVE ({ads.RemainingAdFreeMinutes}M) +30M";
+            }
+            else if (ads != null && ads.AdFreeMatchesRemaining > 0)
+            {
+                _lobbyAdFreeLabel.text = "NEXT MATCH AD-FREE  |  +30M";
+            }
+            else
+            {
+                _lobbyAdFreeLabel.text = "WATCH AD: 30M AD-FREE";
+            }
+        }
+
+        private void HandleWatchRewardedAdFree()
+        {
+            AdMobManager.Instance?.ShowRewardedAdForAdFreePass(_ => RefreshLobbyAdFreeButton());
         }
 
         private void RefreshGuestInput()
@@ -715,6 +821,13 @@ namespace SnackAndLadder.UI
             if (_sfxToggleLabel != null) _sfxToggleLabel.text = sm.SfxMuted ? "OFF" : "ON";
             if (_hapticsToggleLabel != null) _hapticsToggleLabel.text = sm.HapticsEnabled ? "ON" : "OFF";
             if (_speedToggleLabel != null) _speedToggleLabel.text = sm.FastAnimations ? "FAST" : "NORMAL";
+            if (_notificationsToggleLabel != null)
+            {
+                bool alertsOn = FirebaseNotificationManager.Instance != null
+                    ? FirebaseNotificationManager.Instance.AreNotificationsEffectivelyEnabled
+                    : sm.NotificationsEnabled;
+                _notificationsToggleLabel.text = alertsOn ? "ON" : "OFF";
+            }
         }
 
         private void HandleSaveProfile()

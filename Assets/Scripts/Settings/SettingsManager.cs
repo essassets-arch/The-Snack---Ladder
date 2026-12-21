@@ -19,6 +19,7 @@ namespace SnackAndLadder.Settings
         private const string KeySfxMuted = "snl_sfx_muted";
         private const string KeyHaptics = "snl_haptics";
         private const string KeyFastAnim = "snl_fast_anim";
+        private const string KeyNotifications = "snl_notifications";
 
         public float MusicVolume { get; private set; } = 0.55f;
         public float SfxVolume { get; private set; } = 0.85f;
@@ -26,6 +27,7 @@ namespace SnackAndLadder.Settings
         public bool SfxMuted { get; private set; }
         public bool HapticsEnabled { get; private set; } = true;
         public bool FastAnimations { get; private set; }
+        public bool NotificationsEnabled { get; private set; } = true;
 
         public event Action OnSettingsChanged;
 
@@ -49,6 +51,7 @@ namespace SnackAndLadder.Settings
             SfxMuted = PlayerPrefs.GetInt(KeySfxMuted, 0) == 1;
             HapticsEnabled = PlayerPrefs.GetInt(KeyHaptics, 1) == 1;
             FastAnimations = PlayerPrefs.GetInt(KeyFastAnim, 0) == 1;
+            NotificationsEnabled = PlayerPrefs.GetInt(KeyNotifications, 1) == 1;
             ApplyToSystems();
         }
 
@@ -98,6 +101,14 @@ namespace SnackAndLadder.Settings
             PlayerPrefs.SetInt(KeyFastAnim, fast ? 1 : 0);
             PlayerPrefs.Save();
             ApplyToSystems();
+        }
+
+        public void SetNotificationsEnabled(bool enabled)
+        {
+            NotificationsEnabled = enabled;
+            PlayerPrefs.SetInt(KeyNotifications, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            OnSettingsChanged?.Invoke();
         }
 
         public void ToggleAllAudio()

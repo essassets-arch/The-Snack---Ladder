@@ -5,6 +5,7 @@ using SnackAndLadder.Board;
 using SnackAndLadder.Core;
 using SnackAndLadder.Dice;
 using SnackAndLadder.Gameplay;
+using SnackAndLadder.Monetization;
 using SnackAndLadder.Multiplayer;
 using SnackAndLadder.Players;
 
@@ -77,6 +78,7 @@ namespace SnackAndLadder.UI
             GameManager gm = GameManager.EnsureExists();
             UIManager.EnsureExists();
             OrientationManager.Instance?.SetLandscapeMode();
+            AdMobManager.Instance?.SetSurface(AdPlacementSurface.ActiveGameplay);
 
             MatchConfig config = gm.ActiveMatchConfig ?? MatchConfig.CreateQuickDemo(4, withBots: true);
             bool networkListening = NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening;

@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using SnackAndLadder.Core;
+using SnackAndLadder.Monetization;
 using SnackAndLadder.Saving;
 
 namespace SnackAndLadder.UI
@@ -141,6 +142,7 @@ namespace SnackAndLadder.UI
             GameManager gm = GameManager.EnsureExists();
             UIManager.EnsureExists();
             OrientationManager.Instance?.SetPortraitMode();
+            AdMobManager.Instance?.SetSurface(AdPlacementSurface.Splash);
 
             BuildSplashUi(Screen.width > Screen.height);
 

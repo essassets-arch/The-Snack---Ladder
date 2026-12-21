@@ -5,6 +5,7 @@ using UnityEngine.UI;
 using SnackAndLadder.Audio;
 using SnackAndLadder.Core;
 using SnackAndLadder.Dice;
+using SnackAndLadder.Monetization;
 using SnackAndLadder.Players;
 using SnackAndLadder.Settings;
 
@@ -54,7 +55,10 @@ namespace SnackAndLadder.UI
         private UnityEngine.UI.Image _winnerAvatar;
         private TextMeshProUGUI _winnerTitleText;
         private TextMeshProUGUI _winnerStatsText;
+        private TextMeshProUGUI _winnerAdFreeLabel;
         private RectTransform _winnerAvatarBounce;
+        private bool _hasMatchFinished;
+        private bool _isExitingMatch;
 
         public bool IsPauseVisible => _pauseOverlay != null && _pauseOverlay.activeSelf;
         public bool IsWinnerVisible => _winnerOverlay != null && _winnerOverlay.activeSelf;
@@ -306,7 +310,8 @@ namespace SnackAndLadder.UI
             _winnerOverlay = scrim;
 
             var plaque = SnackUiFactory.CreateWoodPlaque(scrim.transform, "WinnerCard", SnackPalette.CreamLight, 10f);
-            SetAnchored(plaque.root, new Vector2(0.22f, 0.08f), new Vector2(0.78f, 0.92f));
+            // Shifted cleanly upward so the small Native Advanced Overlay at bottom never overlaps Winner buttons
+            SetAnchored(plaque.root, new Vector2(0.18f, 0.195f), new Vector2(0.82f, 0.955f));
 
             var crownBanner = SnackUiFactory.CreateHeaderRibbon(plaque.face, "CrownBanner", "WINNER!",
                 SnackPalette.GoldenYellow, SnackPalette.GoldenYellowDark, SnackPalette.InkBrown, 40f);
@@ -330,20 +335,25 @@ namespace SnackAndLadder.UI
             _winnerAvatarBounce = avGo.GetComponent<RectTransform>();
             _winnerAvatarBounce.anchorMin = new Vector2(0.5f, 0.5f);
             _winnerAvatarBounce.anchorMax = new Vector2(0.5f, 0.5f);
-            _winnerAvatarBounce.sizeDelta = new Vector2(220f, 220f);
+            _winnerAvatarBounce.sizeDelta = new Vector2(200f, 200f);
             _winnerAvatar = avGo.GetComponent<UnityEngine.UI.Image>();
             _winnerAvatar.preserveAspect = true;
             _winnerAvatar.raycastTarget = false;
 
-            _winnerStatsText = SnackUiFactory.CreateText(plaque.face, "WinnerStats", "Finished on Square 100!", 26f, SnackPalette.InkBrownMuted);
+            _winnerStatsText = SnackUiFactory.CreateText(plaque.face, "WinnerStats", "Finished on Square 100!", 24f, SnackPalette.InkBrownMuted);
             SetAnchored(_winnerStatsText.rectTransform, new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.40f));
 
-            var rematchBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "RematchBtn", "PLAY AGAIN", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 32f);
-            SetAnchored(rematchBtn.GetComponent<RectTransform>(), new Vector2(0.07f, 0.06f), new Vector2(0.48f, 0.20f));
+            var rematchBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "RematchBtn", "PLAY AGAIN", SnackPalette.BrightGreen, SnackPalette.BrightGreenDark, Color.white, 26f);
+            SetAnchored(rematchBtn.GetComponent<RectTransform>(), new Vector2(0.04f, 0.06f), new Vector2(0.34f, 0.20f));
             rematchBtn.onClick.AddListener(HandleRestartClicked);
 
-            var lobbyBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "WinnerLobbyBtn", "MAIN LOBBY", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 32f);
-            SetAnchored(lobbyBtn.GetComponent<RectTransform>(), new Vector2(0.52f, 0.06f), new Vector2(0.93f, 0.20f));
+            var adFreeBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "WinnerAdFreeBtn", "30M AD-FREE", SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 24f);
+            SetAnchored(adFreeBtn.GetComponent<RectTransform>(), new Vector2(0.36f, 0.06f), new Vector2(0.64f, 0.20f));
+            _winnerAdFreeLabel = adFreeBtn.GetComponentInChildren<TextMeshProUGUI>();
+            adFreeBtn.onClick.AddListener(HandleWinnerAdFreeClicked);
+
+            var lobbyBtn = SnackUiFactory.CreateCartoonButton(plaque.face, "WinnerLobbyBtn", "MAIN LOBBY", SnackPalette.WarmOrange, SnackPalette.WarmOrangeDark, Color.white, 26f);
+            SetAnchored(lobbyBtn.GetComponent<RectTransform>(), new Vector2(0.66f, 0.06f), new Vector2(0.96f, 0.20f));
             lobbyBtn.onClick.AddListener(HandleQuitToLobby);
 
             _winnerOverlay.SetActive(false);
@@ -464,6 +474,10 @@ namespace SnackAndLadder.UI
             GameEvents.OnMatchWon += HandleMatchWon;
             GameEvents.OnPlayerConnectionChanged += HandleConnectionChanged;
             GameEvents.OnPauseStateChanged += HandlePauseChanged;
+            if (AdMobManager.Instance != null)
+            {
+                AdMobManager.Instance.OnAdFreeStateChanged += RefreshWinnerAdFreeLabel;
+            }
         }
 
         private void UnsubscribeEvents()
@@ -476,12 +490,19 @@ namespace SnackAndLadder.UI
             GameEvents.OnMatchWon -= HandleMatchWon;
             GameEvents.OnPlayerConnectionChanged -= HandleConnectionChanged;
             GameEvents.OnPauseStateChanged -= HandlePauseChanged;
+            if (AdMobManager.Instance != null)
+            {
+                AdMobManager.Instance.OnAdFreeStateChanged -= RefreshWinnerAdFreeLabel;
+            }
         }
 
         private void HandleMatchStarted(MatchConfig config)
         {
+            _hasMatchFinished = false;
+            _isExitingMatch = false;
             if (_pauseOverlay != null) _pauseOverlay.SetActive(false);
             if (_winnerOverlay != null) _winnerOverlay.SetActive(false);
+            AdMobManager.Instance?.SetSurface(AdPlacementSurface.ActiveGameplay);
             RebuildPlayerCards(config);
             cameraFitter?.FitBoard();
         }
@@ -556,11 +577,16 @@ namespace SnackAndLadder.UI
         private void HandlePauseChanged(bool paused)
         {
             if (_pauseOverlay != null) _pauseOverlay.SetActive(paused);
+            if (!_hasMatchFinished)
+            {
+                AdMobManager.Instance?.SetSurface(paused ? AdPlacementSurface.PauseOverlay : AdPlacementSurface.ActiveGameplay);
+            }
         }
 
         private void HandleMatchWon(int winnerIndex, int totalMoves)
         {
             _canHumanRollNow = false;
+            _hasMatchFinished = true;
             if (_winnerOverlay == null) return;
             PlayerController winner = playerManager != null ? playerManager.GetPlayer(winnerIndex) : null;
             if (winner != null)
@@ -578,7 +604,28 @@ namespace SnackAndLadder.UI
                         $"Ladders Climbed: {winner.LaddersClimbed}   |   Snakes Slid: {winner.SnakesHit}";
                 }
             }
+            RefreshWinnerAdFreeLabel();
             _winnerOverlay.SetActive(true);
+            AdMobManager.Instance?.SetSurface(AdPlacementSurface.WinnerOverlay);
+        }
+
+        private void RefreshWinnerAdFreeLabel()
+        {
+            if (_winnerAdFreeLabel == null) return;
+            AdMobManager ads = AdMobManager.Instance;
+            if (ads != null && ads.RemainingAdFreeMinutes > 0)
+            {
+                _winnerAdFreeLabel.text = $"AD-FREE ({ads.RemainingAdFreeMinutes}M)";
+            }
+            else
+            {
+                _winnerAdFreeLabel.text = "30M AD-FREE";
+            }
+        }
+
+        private void HandleWinnerAdFreeClicked()
+        {
+            AdMobManager.Instance?.ShowRewardedAdForAdFreePass(_ => RefreshWinnerAdFreeLabel());
         }
 
         private void HandleSoundToggle()
@@ -599,13 +646,42 @@ namespace SnackAndLadder.UI
 
         private void HandleRestartClicked()
         {
+            if (_isExitingMatch) return;
             if (_pauseOverlay != null) _pauseOverlay.SetActive(false);
             if (_winnerOverlay != null) _winnerOverlay.SetActive(false);
+            AdMobManager.Instance?.HideAllOverlaysImmediate();
+
+            if (_hasMatchFinished && AdMobManager.Instance != null)
+            {
+                _isExitingMatch = true;
+                AdMobManager.Instance.HandlePostMatchExit(isQuickRematch: true, () =>
+                {
+                    _isExitingMatch = false;
+                    _matchController?.RestartMatch();
+                });
+                return;
+            }
+
             _matchController?.RestartMatch();
         }
 
         private void HandleQuitToLobby()
         {
+            if (_isExitingMatch) return;
+            AdMobManager.Instance?.HideAllOverlaysImmediate();
+
+            if (_hasMatchFinished && AdMobManager.Instance != null)
+            {
+                _isExitingMatch = true;
+                AdMobManager.Instance.HandlePostMatchExit(isQuickRematch: false, () =>
+                {
+                    _isExitingMatch = false;
+                    _matchController?.CleanupMatch();
+                    GameManager.Instance.LoadMainMenu(AppScreenId.MainLobby);
+                });
+                return;
+            }
+
             _matchController?.CleanupMatch();
             GameManager.Instance.LoadMainMenu(AppScreenId.MainLobby);
         }

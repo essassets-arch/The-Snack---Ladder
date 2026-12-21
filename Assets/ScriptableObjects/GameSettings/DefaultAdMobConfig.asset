@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 120d1e2d917e66f47a504f53b5775a50, type: 3}
+  m_Name: DefaultAdMobConfig
+  m_EditorClassIdentifier: SnackAndLadder.Runtime::SnackAndLadder.Monetization.AdMobConfigSO
+  Config:
+    AdsEnabled: 1
+    AndroidEnabled: 1
+    IosEnabled: 0
+    ForceTestAds: 0
+    AndroidAppId: ca-app-pub-9661048212416719~7555445285
+    AndroidBannerUnitId: ca-app-pub-9661048212416719/3420438352
+    AndroidInterstitialUnitId: ca-app-pub-9661048212416719/6565476447
+    AndroidRewardedInterstitialUnitId: ca-app-pub-9661048212416719/4350376646
+    AndroidRewardedUnitId: ca-app-pub-9661048212416719/4546138564
+    AndroidNativeAdvancedUnitId: ca-app-pub-9661048212416719/3775661577
+    AndroidAppOpenUnitId: ca-app-pub-9661048212416719/1668372982
+    IosAppId: 
+    IosBannerUnitId: 
+    IosInterstitialUnitId: 
+    IosRewardedInterstitialUnitId: 
+    IosRewardedUnitId: 
+    IosNativeAdvancedUnitId: 
+    IosAppOpenUnitId: 
+    UnityAdsFallbackEnabled: 1
+    UnityAdsAndroidGameId: 800543634
+    UnityAdsAndroidBannerPlacementId: BP_Banner_Android
+    UnityAdsAndroidInterstitialPlacementId: BP_Interstitial_Android
+    UnityAdsAndroidRewardedPlacementId: BP_Rewarded_Android
+    BannerEnabled: 1
+    InterstitialEnabled: 1
+    RewardedInterstitialEnabled: 1
+    RewardedEnabled: 1
+    NativeAdvancedEnabled: 1
+    AppOpenEnabled: 1
+    InterstitialEveryNMatches: 2
+    InterstitialCooldownSeconds: 120
+    MaxInterstitialsPerSession: 8
+    SuppressInterstitialAfterRewardedSeconds: 90
+    RewardedInterstitialOfferEveryNMatches: 3
+    RewardedInterstitialCountdownSeconds: 5
+    RewardedAdFreeMinutes: 30
+    AppOpenBackgroundCooldownSeconds: 14400
+    SkipAppOpenOnFirstLaunch: 1
+    MaxAdContentRating: T
+    TagForChildDirectedTreatment: 0
+    TagForUnderAgeOfConsent: 0
+    PrivacyPolicyUrl: https://emperorsmartsolutions.com/Snake/privacy.html

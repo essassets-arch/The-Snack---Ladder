@@ -4,6 +4,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using SnackAndLadder.Core;
+using SnackAndLadder.Monetization;
 using SnackAndLadder.Saving;
 
 namespace SnackAndLadder.UI
@@ -45,6 +46,7 @@ namespace SnackAndLadder.UI
             GameManager.EnsureExists();
             UIManager.EnsureExists();
             OrientationManager.Instance?.SetPortraitMode();
+            AdMobManager.Instance?.SetSurface(AdPlacementSurface.OnlineLobby);
 
             FindSessionService();
             BuildUI(IsLandscapeNow());
@@ -161,9 +163,9 @@ namespace SnackAndLadder.UI
                 SnackPalette.SkyBlue, SnackPalette.SkyBlueDark, Color.white, 24f);
             joinTabBtn.onClick.AddListener(() => ShowJoinOrCreateScreen(showCreate: false));
 
-            // Live Status Pill
+            // Live Status Pill (lifted clear above Adaptive Banner safe zone)
             var statusPill = SnackUiFactory.CreatePill(safeRoot, "StatusPill", new Color(0.24f, 0.12f, 0.05f, 0.90f));
-            SetAnchored(statusPill, new Vector2(sideMargin, 0.025f), new Vector2(1f - sideMargin, 0.085f));
+            SetAnchored(statusPill, new Vector2(sideMargin, 0.112f), new Vector2(1f - sideMargin, 0.168f));
             _statusBanner = SnackUiFactory.CreateText(statusPill, "StatusText", _lastStatusText, 22f, SnackPalette.CreamLight);
             SnackUiFactory.StretchFull(_statusBanner.rectTransform, 10f);
 
@@ -177,7 +179,7 @@ namespace SnackAndLadder.UI
         {
             var plaque = SnackUiFactory.CreateWoodPlaque(parent, "Panel_CreateRoom", SnackPalette.CreamLight, 10f);
             _createPanel = plaque.root.gameObject;
-            SetAnchored(plaque.root, new Vector2(sideMargin, 0.11f), new Vector2(1f - sideMargin, 0.795f));
+            SetAnchored(plaque.root, new Vector2(sideMargin, 0.180f), new Vector2(1f - sideMargin, 0.795f));
             RectTransform face = plaque.face;
 
             var ribbon = SnackUiFactory.CreateHeaderRibbon(face, "HeadingRibbon", "HOST A NEW ROOM",
@@ -248,7 +250,7 @@ namespace SnackAndLadder.UI
         {
             var plaque = SnackUiFactory.CreateWoodPlaque(parent, "Panel_JoinRoom", SnackPalette.CreamLight, 10f);
             _joinPanel = plaque.root.gameObject;
-            SetAnchored(plaque.root, new Vector2(sideMargin, 0.11f), new Vector2(1f - sideMargin, 0.795f));
+            SetAnchored(plaque.root, new Vector2(sideMargin, 0.180f), new Vector2(1f - sideMargin, 0.795f));
             RectTransform face = plaque.face;
 
             var ribbon = SnackUiFactory.CreateHeaderRibbon(face, "JoinHeading", "JOIN WITH ROOM CODE",
@@ -279,7 +281,7 @@ namespace SnackAndLadder.UI
         {
             var plaque = SnackUiFactory.CreateWoodPlaque(parent, "Panel_WaitingLobby", SnackPalette.CreamLight, 10f);
             _waitingPanel = plaque.root.gameObject;
-            SetAnchored(plaque.root, new Vector2(sideMargin, 0.11f), new Vector2(1f - sideMargin, 0.795f));
+            SetAnchored(plaque.root, new Vector2(sideMargin, 0.180f), new Vector2(1f - sideMargin, 0.795f));
             RectTransform face = plaque.face;
 
             var codeRibbon = SnackUiFactory.CreateHeaderRibbon(face, "RoomCodeHeader", "ROOM CODE: ------",

@@ -1,0 +1,24 @@
+<!--
+  Google AdMob Unity Ads Mediation Adapter (4.22.0.0) + Unity Ads Android SDK (4.22.0)
+  Matched directly to Google Mobile Ads Unity Plugin 11.7.0 (play-services-ads:25.5.0).
+  Resolved automatically by Unity External Dependency Manager (EDM4U) without installing
+  the conflicting standalone com.unity.ads package (zero Duplicate Class Gradle errors).
+  Supports BOTH:
+    1) Google AdMob Bidding/Waterfall Mediation for BP_Banner_Android, BP_Interstitial_Android, BP_Rewarded_Android
+    2) Direct client-side Android fallback via UnityAdsFallbackController when AdMob fails to fill.
+-->
+<dependencies>
+  <androidPackages>
+    <androidPackage spec="com.google.ads.mediation:unity:4.22.0.0">
+      <repositories>
+        <repository>https://repo.maven.apache.org/maven2/</repository>
+        <repository>https://dl.google.com/dl/android/maven2/</repository>
+      </repositories>
+    </androidPackage>
+    <androidPackage spec="com.unity3d.ads:unity-ads:4.22.0">
+      <repositories>
+        <repository>https://repo.maven.apache.org/maven2/</repository>
+      </repositories>
+    </androidPackage>
+  </androidPackages>
+</dependencies>

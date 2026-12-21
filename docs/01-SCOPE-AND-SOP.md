@@ -7,7 +7,13 @@
 - 3 Game Modes: Local Multiplayer (2–4 humans, offline, save/resume), Play vs AI (Easy/Medium/Hard bounded offline curves), Online Multiplayer (NGO + UGS Sessions & Relay, Dedicated-Server-Ready authority, Private Room + Code, Invite Share, Quick Random Matchmaking, Reconnection, Disconnect handling).
 - All 15 screens mapped cleanly across 5 scenes with Portrait menus ↔ Landscape gameplay.
 
-## Explicit Non-Goals (Section 18 Simplicity)
+## Explicit Non-Goals (Gameplay Purity)
 - No web/browser build target for gameplay release.
 - No power-ups, currencies, coin shops, spinners, loot chests, or pay-to-win mechanics.
 - No fake client-trusted online multiplayer or hardcoded credentials.
+
+## Monetization Scope (v1.1 — Android Policy-Safe Google AdMob)
+- General Audience (13+) Android monetization using Google Mobile Ads Unity Plugin (`com.google.ads.mobile@11.7.0`) + Google UMP Consent (`ConsentInformation` / `ConsentForm`).
+- Strict ZERO-ad policy during active board gameplay (`ActiveGameplay` surface).
+- Non-pay-to-win Ad-Free Time Pass rewards: opt-in Rewarded Video grants `30` minutes Ad-Free; optional Rewarded Interstitial (with mandatory opt-out intro modal) grants `1` Ad-Free Next Match.
+- Automatic Google Test Ad Unit IDs enforced in Unity Editor and Development Builds.

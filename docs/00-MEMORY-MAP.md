@@ -36,6 +36,25 @@
 | `AnimationManager` | `Scripts/Core/` | Coroutine tweens, parabolic arcs, confetti & VFX pool |
 | `SaveManager` | `Scripts/Saving/` | Atomic JSON save/resume & schema integrity validation |
 | `SettingsManager` | `Scripts/Settings/` | `PlayerPrefs` persistence for audio, haptics, animation speed |
+| `AdMobConfigSO` | `Scripts/Monetization/` | Single-source Android AdMob App/Unit IDs (`~7555445285`), automatic Editor/Debug Test IDs & pacing config |
+| `AdMobPacingPolicy` | `Scripts/Monetization/` | Pure C# anti-ban pacing engine (zero active-gameplay ads, non-overlap, 30m Ad-Free Pass, 4h App Open) |
+| `AdMobManager` | `Scripts/Monetization/` | Persistent Google Mobile Ads `11.7.0` + UMP consent controller for all 6 AdMob formats + Unity Ads fallback |
+| `UnityAdsFallbackController` | `Scripts/Monetization/` | Direct Android Unity Ads `4.22.0` fallback + UMP consent MetaData bridge (Banner, Interstitial, Rewarded) |
+| `RewardedInterstitialIntroModal` | `Scripts/Monetization/` | Policy-compliant opt-out countdown intro dialog before Rewarded Interstitial offers |
+| `AdMobEditorConfigurator` | `Scripts/Editor/` | Auto-syncs `GoogleMobileAdsSettings.asset`, `DefaultAdMobConfig.asset`, and Android 13+ `AD_ID` permission |
+| `FirebaseNotificationConfigSO` | `Scripts/Notifications/` | Single-source FCM project (`ess-multigame-notifications`), channel (`ess_snack_ladder_alerts`), deep link (`snackladder`), topics & prompt rules |
+| `NotificationPermissionPolicy` | `Scripts/Notifications/` | Pure C# anti-nag just-in-time permission engine, topic sync logic & `google-services.json` validator (package, project ID & App ID) |
+| `FirebaseNotificationManager` | `Scripts/Notifications/` | Persistent FCM push controller, Android 8+ channel setup, Android 13+ `POST_NOTIFICATIONS` & foreground toasts |
+| `NotificationPermissionModal` | `Scripts/Notifications/` | Friendly 2.5D wooden pre-permission prompt shown strictly just-in-time in Main Lobby |
+| `FirebaseNotificationEditorConfigurator` | `Scripts/Editor/` | Auto-syncs `DefaultNotificationConfig.asset`, validates `Assets/Plugins/Android/google-services.json`, skips legacy `googleservices.xml` when `com.google.gms.google-services` is active, and copies JSON to `:launcher` on Android builds |
+
+## Single-Source Android AdMob & Unity Ads Fallback Configuration (`DefaultAdMobConfig.asset`)
+- **Primary SDK:** `com.google.ads.mobile@11.7.0` via OpenUPM (`Packages/manifest.json`) + Unity EDM4U (`2.1.1`)
+- **Unity Ads Mediation & Fallback Native Deps:** `Assets/Scripts/Editor/UnityAdsMediationDependencies.xml` (`com.google.ads.mediation:unity:4.22.0.0` + `com.unity3d.ads:unity-ads:4.22.0` — zero duplicate-class conflict with standalone `com.unity.ads`)
+- **Android AdMob App ID:** `ca-app-pub-9661048212416719~7555445285` (iOS disabled until separate iOS IDs are supplied)
+- **Android AdMob Units:** Banner `.../3420438352` (menus only), Interstitial `.../6565476447` (every 2 matches, 120s cooldown), Rewarded Interstitial `.../4350376646` (intro modal → 1 Ad-Free Next Match), Rewarded `.../4546138564` (opt-in → 30m Ad-Free Pass), Native Advanced `.../3775661577` (Winner Screen bottom card only), App Open `.../1668372982` (resume ≥ 4h, skipped on Day-0)
+- **Unity Ads Android Fallback / Mediation:** Game ID `800543634`, Banner `BP_Banner_Android`, Interstitial `BP_Interstitial_Android`, Rewarded `BP_Rewarded_Android` *(Stats API Key kept strictly in AdMob Console, NEVER in repository)*
+- **Firebase Cloud Messaging (Android — Central ESS Multi-Game Pack, Game #9 `snack_and_ladder`):** Project `ess-multigame-notifications` (`403886749307`, App ID `1:403886749307:android:1efc5c0c0117d12e96d4de`) in `Assets/Plugins/Android/google-services.json`, processed via `com.google.gms.google-services:4.6.0` (`baseProjectTemplate.gradle` + `launcherTemplate.gradle`) + `firebase-bom:35.3.0` (`firebase-messaging` + `firebase-appcheck-playintegrity` in `mainTemplate.gradle`) + branded `SnackNotificationResources.androidlib` (`ic_stat_snack_notification`, `#FF8A2B`, `ess_snack_ladder_alerts`). Shared UPM package `com.ess.multigame-notifications` v1.1.0 pending transfer kit arrival to activate FID mode + Play Integrity backend sync (`https://push-api.emperorsmartsolutions.com`).
 
 ## Single-Source Board Configuration (`DefaultBoardConfig.asset`)
 - **Grid:** `10 × 10` zigzag (1 bottom-left `(0,0)`, 10 `(9,0)`, 11 `(9,1)`, 100 top-left `(0,9)`).

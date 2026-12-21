@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="snack_notification_channel_id">ess_snack_ladder_alerts</string>
+  <string name="snack_notification_channel_name">The Snack &amp; Ladder Multiplayer Alerts</string>
+</resources>

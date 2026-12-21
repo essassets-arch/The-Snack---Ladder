@@ -1,0 +1,33 @@
+{
+    "project_info":  {
+                         "project_number":  "403886749307",
+                         "project_id":  "ess-multigame-notifications",
+                         "storage_bucket":  "ess-multigame-notifications.firebasestorage.app"
+                     },
+    "client":  [
+                   {
+                       "client_info":  {
+                                           "mobilesdk_app_id":  "1:403886749307:android:1efc5c0c0117d12e96d4de",
+                                           "android_client_info":  {
+                                                                       "package_name":  "com.emperorsmartsolutions.snackandladdermultiplayer"
+                                                                   }
+                                       },
+                       "oauth_client":  [
+
+                                        ],
+                       "api_key":  [
+                                       {
+                                           "current_key":  "AIzaSyCBxr5hLDVwd3rWGUauig_e0wtGpB4LtCM"
+                                       }
+                                   ],
+                       "services":  {
+                                        "appinvite_service":  {
+                                                                  "other_platform_oauth_client":  [
+
+                                                                                                  ]
+                                                              }
+                                    }
+                   }
+               ],
+    "configuration_version":  "1"
+}

@@ -2,6 +2,8 @@ using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using SnackAndLadder.Audio;
+using SnackAndLadder.Monetization;
+using SnackAndLadder.Notifications;
 using SnackAndLadder.Saving;
 using SnackAndLadder.Settings;
 
@@ -87,6 +89,11 @@ namespace SnackAndLadder.Core
             _isTransitioning = true;
             Time.timeScale = 1f;
             AudioManager.Instance?.SetPauseDucking(false);
+            AdMobManager.Instance?.HideAllOverlaysImmediate();
+            if (sceneName == SceneGameplay)
+            {
+                AdMobManager.Instance?.SetSurface(AdPlacementSurface.ActiveGameplay);
+            }
 
             if (landscape) OrientationManager.Instance?.SetLandscapeMode();
             else OrientationManager.Instance?.SetPortraitMode();
@@ -130,6 +137,14 @@ namespace SnackAndLadder.Core
             if (SettingsManager.Instance == null)
             {
                 new GameObject("SettingsManager").AddComponent<SettingsManager>();
+            }
+            if (AdMobManager.Instance == null)
+            {
+                AdMobManager.EnsureExists();
+            }
+            if (FirebaseNotificationManager.Instance == null)
+            {
+                FirebaseNotificationManager.EnsureExists();
             }
         }
     }

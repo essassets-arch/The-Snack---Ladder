@@ -3,6 +3,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using SnackAndLadder.Core;
+using SnackAndLadder.Monetization;
 using SnackAndLadder.Players;
 using SnackAndLadder.Saving;
 
@@ -62,6 +63,7 @@ namespace SnackAndLadder.UI
             GameManager.EnsureExists();
             UIManager.EnsureExists();
             OrientationManager.Instance?.SetPortraitMode();
+            AdMobManager.Instance?.SetSurface(AdPlacementSurface.CharacterSelection);
 
             LoadFallbackCharacters();
             _mode = GameManager.Instance != null ? GameManager.Instance.PendingSelectedMode : GameModeType.LocalMultiplayer;
@@ -156,8 +158,8 @@ namespace SnackAndLadder.UI
 
             var mainPlaque = SnackUiFactory.CreateWoodPlaque(_charSelectPanel.transform, "CharPlaque", SnackPalette.CreamLight, 10f);
             SetAnchored(mainPlaque.root,
-                landscape ? new Vector2(0.04f, 0.045f) : new Vector2(0.04f, 0.04f),
-                landscape ? new Vector2(0.96f, 0.865f) : new Vector2(0.96f, 0.875f));
+                landscape ? new Vector2(0.04f, 0.115f) : new Vector2(0.04f, 0.115f),
+                landscape ? new Vector2(0.96f, 0.875f) : new Vector2(0.96f, 0.880f));
 
             RectTransform cardFace = mainPlaque.face;
 
@@ -366,8 +368,8 @@ namespace SnackAndLadder.UI
 
             var mainPlaque = SnackUiFactory.CreateWoodPlaque(_localSetupPanel.transform, "SetupPlaque", SnackPalette.CreamLight, 10f);
             SetAnchored(mainPlaque.root,
-                landscape ? new Vector2(0.04f, 0.045f) : new Vector2(0.04f, 0.04f),
-                landscape ? new Vector2(0.96f, 0.865f) : new Vector2(0.96f, 0.875f));
+                landscape ? new Vector2(0.04f, 0.115f) : new Vector2(0.04f, 0.115f),
+                landscape ? new Vector2(0.96f, 0.875f) : new Vector2(0.96f, 0.880f));
             RectTransform card = mainPlaque.face;
 
             // --- OPTIONS PANE (Player Count + AI Difficulty) ---

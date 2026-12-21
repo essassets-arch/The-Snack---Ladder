@@ -47,6 +47,8 @@ namespace SnackAndLadder.Editor
 
             BoardConfigSO boardConfig = CreateOrUpdateBoardConfig();
             GameSettingsSO gameSettings = CreateOrUpdateGameSettings();
+            AdMobEditorConfigurator.SyncAllAdMobAssets(logResult: false);
+            FirebaseNotificationEditorConfigurator.SyncFirebaseNotificationSetup(logResult: false);
             List<CharacterConfigSO> characters = CreateOrUpdateCharacters();
 
             BoardCell cellPrefab = CreateOrUpdateBoardCellPrefab();
@@ -142,6 +144,12 @@ namespace SnackAndLadder.Editor
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(ksPath) && !File.Exists(ksPath))
+            {
+                string siblingKeystore = Path.Combine(Path.GetDirectoryName(defaultCredPath) ?? string.Empty, Path.GetFileName(ksPath));
+                if (File.Exists(siblingKeystore)) ksPath = siblingKeystore;
+            }
+
             if (string.IsNullOrWhiteSpace(ksPath) || !File.Exists(ksPath))
             {
                 throw new InvalidOperationException($"Upload keystore not found. Expected SNACK_KEYSTORE_PATH env var or {defaultCredPath}");
@@ -151,10 +159,7 @@ namespace SnackAndLadder.Editor
                 throw new InvalidOperationException("Upload keystore alias/passwords missing.");
             }
 
-            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
-            ConfigureMobilePlayerSettings();
-            RegisterBuildScenes();
-            AssetDatabase.SaveAssets();
+            PrepareAndResolveAndroidForBuild();
 
             string outputDir = Path.GetFullPath("Builds/Android");
             Directory.CreateDirectory(outputDir);
@@ -216,6 +221,55 @@ namespace SnackAndLadder.Editor
             }
         }
 
+        [MenuItem("Snack & Ladder/Prepare & Resolve Android Dependencies")]
+        public static string PrepareAndResolveAndroidForBuild()
+        {
+            AssetDatabase.Refresh(ImportAssetOptions.ForceUpdate);
+
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+            {
+                if (!EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
+                {
+                    throw new InvalidOperationException("Failed to switch active build target to Android.");
+                }
+            }
+
+            ConfigureMobilePlayerSettings();
+            RegisterBuildScenes();
+            string adMobSummary = AdMobEditorConfigurator.SyncAllAdMobAssets(logResult: true);
+            string fbSummary = FirebaseNotificationEditorConfigurator.SyncFirebaseNotificationSetup(logResult: true);
+            AssetDatabase.SaveAssets();
+
+            // Invoke Unity External Dependency Manager Android Resolver if installed
+            bool edmResolved = false;
+            System.Type resolverType = null;
+            foreach (System.Reflection.Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                resolverType = asm.GetType("GooglePlayServices.PlayServicesResolver", false);
+                if (resolverType != null) break;
+            }
+            if (resolverType != null)
+            {
+                System.Reflection.MethodInfo resolveSync = resolverType.GetMethod(
+                    "ResolveSync",
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+                    null,
+                    new[] { typeof(bool) },
+                    null);
+                if (resolveSync != null)
+                {
+                    resolveSync.Invoke(null, new object[] { true });
+                    edmResolved = true;
+                }
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            string result = $"ANDROID_PREP_OK|Version={PlayerSettings.bundleVersion}|VersionCode={PlayerSettings.Android.bundleVersionCode}|EdmResolved={edmResolved}|{adMobSummary}|{fbSummary}";
+            Debug.Log($"[SnackProjectBuilder] {result}");
+            return result;
+        }
+
         [MenuItem("Snack & Ladder/Validate iOS Build Readiness")]
         public static string ValidateIosBuildReadiness()
         {
@@ -240,21 +294,21 @@ namespace SnackAndLadder.Editor
         {
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = SnackPalette.GameDisplayName;
-            PlayerSettings.bundleVersion = "1.0.0";
+            PlayerSettings.bundleVersion = "1.1.0";
 
-            // Android configuration (IL2CPP + ARM64, Min API 25 per Unity 6.3 LTS)
+            // Android configuration (IL2CPP + ARM64, Min API 25 per Unity 6 LTS)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel25;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.Android.bundleVersionCode = 2;
 
             // iOS configuration (ready for macOS Xcode export)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.iOS.targetOSVersionString = "14.0";
-            PlayerSettings.iOS.buildNumber = "1";
+            PlayerSettings.iOS.buildNumber = "2";
 
             // Default orientation starts Portrait for Splash & Menus; Gameplay switches to Landscape cleanly
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -270,6 +324,10 @@ namespace SnackAndLadder.Editor
             {
                 PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { appIcon }, IconKind.Any);
             }
+
+            // Keep Google Mobile Ads & Firebase Notification configs synchronized on every mobile configure/build
+            AdMobEditorConfigurator.SyncAllAdMobAssets(logResult: false);
+            FirebaseNotificationEditorConfigurator.SyncFirebaseNotificationSetup(logResult: false);
 
             // Guarantee crisp 1.0 renderScale on both Mobile and PC URP assets via SerializedObject
             string[] rpGuids = AssetDatabase.FindAssets("t:RenderPipelineAsset", new[] { "Assets/Settings" });
