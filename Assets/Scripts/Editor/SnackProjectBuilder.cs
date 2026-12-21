@@ -163,7 +163,8 @@ namespace SnackAndLadder.Editor
 
             string outputDir = Path.GetFullPath("Builds/Android");
             Directory.CreateDirectory(outputDir);
-            string aabPath = Path.Combine(outputDir, "TheSnackAndLadderMultiplayer.aab");
+            string aabFileName = $"TheSnackAndLadderMultiplayer_v{PlayerSettings.bundleVersion}_vc{PlayerSettings.Android.bundleVersionCode}.aab";
+            string aabPath = Path.Combine(outputDir, aabFileName);
 
             if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
             {
@@ -313,7 +314,7 @@ namespace SnackAndLadder.Editor
         {
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = SnackPalette.GameDisplayName;
-            PlayerSettings.bundleVersion = "1.1.0";
+            PlayerSettings.bundleVersion = "1.1.1";
 
             // Android configuration (IL2CPP + ARM64, Min API 26 for Firebase BoM 35.3.0 + Unity 6.6)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
@@ -321,13 +322,13 @@ namespace SnackAndLadder.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-            PlayerSettings.Android.bundleVersionCode = 2;
+            PlayerSettings.Android.bundleVersionCode = 3;
 
             // iOS configuration (ready for macOS Xcode export)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
-            PlayerSettings.iOS.targetOSVersionString = "14.0";
-            PlayerSettings.iOS.buildNumber = "2";
+            PlayerSettings.iOS.targetOSVersionString = "15.0";
+            PlayerSettings.iOS.buildNumber = "3";
 
             // Default orientation starts Portrait for Splash & Menus; Gameplay switches to Landscape cleanly
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
