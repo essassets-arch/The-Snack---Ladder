@@ -33,9 +33,12 @@ MonoBehaviour:
     IosAppOpenUnitId: 
     UnityAdsFallbackEnabled: 1
     UnityAdsAndroidGameId: 800543634
-    UnityAdsAndroidBannerPlacementId: BP_Banner_Android
-    UnityAdsAndroidInterstitialPlacementId: BP_Interstitial_Android
-    UnityAdsAndroidRewardedPlacementId: BP_Rewarded_Android
+    UnityAdsAndroidBannerPlacementId: Banner_Android
+    UnityAdsAndroidInterstitialPlacementId: Interstitial_Android
+    UnityAdsAndroidRewardedPlacementId: Rewarded_Android
+    UnityAdsAndroidSecondaryBannerPlacementId: BP_Banner_Android
+    UnityAdsAndroidSecondaryInterstitialPlacementId: BP_Interstitial_Android
+    UnityAdsAndroidSecondaryRewardedPlacementId: BP_Rewarded_Android
     BannerEnabled: 1
     InterstitialEnabled: 1
     RewardedInterstitialEnabled: 0

@@ -96,26 +96,54 @@ namespace SnackAndLadder.Core
                 AdMobManager.Instance?.SetSurface(AdPlacementSurface.ActiveGameplay);
             }
 
+            // 1. Fade out to the opaque transition curtain FIRST so the outgoing screen never
+            //    visibly twists or clips while Android rotates Portrait <-> Landscape.
+            if (UI.UIManager.Instance != null)
+            {
+                yield return UI.UIManager.Instance.FadeOutTransition(0.20f);
+            }
+
+            // 2. Switch orientation while the curtain covers the viewport.
             if (landscape) OrientationManager.Instance?.SetLandscapeMode();
             else OrientationManager.Instance?.SetPortraitMode();
 
-            if (UI.UIManager.Instance != null)
-            {
-                yield return UI.UIManager.Instance.FadeOutTransition(0.22f);
-            }
-
+            // 3. Load target scene asynchronously.
             AsyncOperation op = SceneManager.LoadSceneAsync(sceneName);
             while (op != null && !op.isDone)
             {
                 yield return null;
             }
 
-            // Allow one frame for new scene Canvas/SafeArea to settle after orientation switch
+            // 4. Wait until Android/iOS finishes rotating AND Screen.safeArea settles for 2 frames.
+            if (OrientationManager.Instance != null)
+            {
+                yield return OrientationManager.Instance.WaitForOrientationAndSafeAreaSettle(landscape, 0.85f);
+            }
+            else
+            {
+                yield return null;
+            }
+
+            // 5. Force immediate SafeArea, Canvas, and BoardCameraFitter recalculation before fading in.
+            var safeFitters = FindObjectsByType<UI.SafeAreaFitter>(FindObjectsSortMode.None);
+            for (int i = 0; i < safeFitters.Length; i++)
+            {
+                safeFitters[i]?.ApplySafeArea();
+            }
+            Canvas.ForceUpdateCanvases();
+
+            var camFitters = FindObjectsByType<UI.BoardCameraFitter>(FindObjectsSortMode.None);
+            for (int i = 0; i < camFitters.Length; i++)
+            {
+                camFitters[i]?.FitBoard();
+            }
+
+            // Allow one final freshly framed render behind the curtain before revealing.
             yield return null;
 
             if (UI.UIManager.Instance != null)
             {
-                yield return UI.UIManager.Instance.FadeInTransition(0.24f);
+                yield return UI.UIManager.Instance.FadeInTransition(0.22f);
             }
 
             _isTransitioning = false;

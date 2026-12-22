@@ -55,6 +55,16 @@ namespace SnackAndLadder.UI
 
             if (emblemSprite == null) emblemSprite = Resources.Load<Sprite>("UI/AppLogoEmblem");
             if (titleLogoSprite == null) titleLogoSprite = Resources.Load<Sprite>("UI/GameTitleLogo");
+            if (emblemSprite == null) Debug.LogWarning("[SplashScreen] Missing emblemSprite and Resources/UI/AppLogoEmblem fallback.");
+            if (titleLogoSprite == null) Debug.LogWarning("[SplashScreen] Missing titleLogoSprite and Resources/UI/GameTitleLogo fallback.");
+
+            CanvasScaler scaler = GetComponentInParent<CanvasScaler>();
+            if (scaler != null)
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1080f, 1920f);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            }
 
             // Centered 2.5D Wood-Framed Cream Splash Plaque
             var splashPlaque = SnackUiFactory.CreateWoodPlaque(safeRoot, "SplashCard", SnackPalette.CreamLight, 10f);

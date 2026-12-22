@@ -213,17 +213,23 @@ namespace SnackAndLadder.Tests.EditMode
 
             Assert.IsTrue(cfg.UnityAdsFallbackEnabled);
             Assert.AreEqual("800543634", cfg.UnityAdsAndroidGameId);
-            Assert.AreEqual("BP_Banner_Android", cfg.UnityAdsAndroidBannerPlacementId);
-            Assert.AreEqual("BP_Interstitial_Android", cfg.UnityAdsAndroidInterstitialPlacementId);
-            Assert.AreEqual("BP_Rewarded_Android", cfg.UnityAdsAndroidRewardedPlacementId);
+            Assert.AreEqual("Banner_Android", cfg.UnityAdsAndroidBannerPlacementId);
+            Assert.AreEqual("Interstitial_Android", cfg.UnityAdsAndroidInterstitialPlacementId);
+            Assert.AreEqual("Rewarded_Android", cfg.UnityAdsAndroidRewardedPlacementId);
+            Assert.AreEqual("BP_Banner_Android", cfg.UnityAdsAndroidSecondaryBannerPlacementId);
+            Assert.AreEqual("BP_Interstitial_Android", cfg.UnityAdsAndroidSecondaryInterstitialPlacementId);
+            Assert.AreEqual("BP_Rewarded_Android", cfg.UnityAdsAndroidSecondaryRewardedPlacementId);
 
             Assert.IsTrue(cfg.ValidateUnityAdsFallbackConfig(out List<string> errors), string.Join("; ", errors));
             Assert.AreEqual(0, errors.Count);
 
-            // Placement resolution strictly maps Banner, Interstitial, Rewarded on Android only
-            Assert.AreEqual("BP_Banner_Android", cfg.ResolveUnityFallbackPlacementId(AdFormatType.Banner, AdPlatformTarget.Android));
-            Assert.AreEqual("BP_Interstitial_Android", cfg.ResolveUnityFallbackPlacementId(AdFormatType.Interstitial, AdPlatformTarget.Android));
-            Assert.AreEqual("BP_Rewarded_Android", cfg.ResolveUnityFallbackPlacementId(AdFormatType.Rewarded, AdPlatformTarget.Android));
+            // Primary placement resolution maps standard Unity Ads Waterfall/Unified placements on Android only
+            Assert.AreEqual("Banner_Android", cfg.ResolveUnityFallbackPlacementId(AdFormatType.Banner, AdPlatformTarget.Android));
+            Assert.AreEqual("Interstitial_Android", cfg.ResolveUnityFallbackPlacementId(AdFormatType.Interstitial, AdPlatformTarget.Android));
+            Assert.AreEqual("Rewarded_Android", cfg.ResolveUnityFallbackPlacementId(AdFormatType.Rewarded, AdPlatformTarget.Android));
+            Assert.AreEqual("BP_Banner_Android", cfg.ResolveUnitySecondaryPlacementId(AdFormatType.Banner, AdPlatformTarget.Android));
+            Assert.AreEqual("BP_Interstitial_Android", cfg.ResolveUnitySecondaryPlacementId(AdFormatType.Interstitial, AdPlatformTarget.Android));
+            Assert.AreEqual("BP_Rewarded_Android", cfg.ResolveUnitySecondaryPlacementId(AdFormatType.Rewarded, AdPlatformTarget.Android));
             Assert.AreEqual(string.Empty, cfg.ResolveUnityFallbackPlacementId(AdFormatType.AppOpen, AdPlatformTarget.Android));
             Assert.AreEqual(string.Empty, cfg.ResolveUnityFallbackPlacementId(AdFormatType.NativeAdvanced, AdPlatformTarget.Android));
             Assert.AreEqual(string.Empty, cfg.ResolveUnityFallbackPlacementId(AdFormatType.Rewarded, AdPlatformTarget.iOS));

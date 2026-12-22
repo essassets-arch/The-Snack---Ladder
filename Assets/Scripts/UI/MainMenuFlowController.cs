@@ -884,6 +884,16 @@ namespace SnackAndLadder.UI
             if (logoSprite == null) logoSprite = Resources.Load<Sprite>("UI/AppLogoEmblem");
             if (titleLogoSprite == null) titleLogoSprite = Resources.Load<Sprite>("UI/GameTitleLogo");
             if (backdropSprite == null) backdropSprite = Resources.Load<Sprite>("Backgrounds/SnackTabletopBackdrop");
+            if (logoSprite == null) Debug.LogWarning("[MainMenu] Missing logoSprite and Resources/UI/AppLogoEmblem fallback.");
+            if (titleLogoSprite == null) Debug.LogWarning("[MainMenu] Missing titleLogoSprite and Resources/UI/GameTitleLogo fallback.");
+
+            CanvasScaler scaler = GetComponentInParent<CanvasScaler>();
+            if (scaler != null)
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1080f, 1920f);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            }
         }
 
         private static void SetAnchored(RectTransform rt, Vector2 min, Vector2 max)

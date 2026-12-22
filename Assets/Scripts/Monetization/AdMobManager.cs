@@ -47,6 +47,8 @@ namespace SnackAndLadder.Monetization
         private readonly ConcurrentQueue<Action> _mainThreadActions = new ConcurrentQueue<Action>();
 
         private bool _consentFlowStarted;
+        private bool _umpRetryPending;
+        private int _umpRetryAttempt;
         private bool _sdkInitialized;
         private bool _bannerVisible;
         private bool _lastBannerLandscape;
@@ -54,10 +56,12 @@ namespace SnackAndLadder.Monetization
 #if SNACK_ADMOB_SDK
         private bool _isInitializingSdk;
         private bool _bannerLoaded;
+        private bool _bannerRetryPending;
         private bool _nativeLoaded;
         private bool _nativeRendered;
         private long _appOpenLoadedUtcTicks;
 
+        private int _bannerRetryAttempt;
         private int _interstitialRetryAttempt;
         private int _rewardedRetryAttempt;
         private int _rewardedInterstitialRetryAttempt;
@@ -565,6 +569,7 @@ namespace SnackAndLadder.Monetization
         {
             if (_consentFlowStarted || !IsCurrentPlatformAllowed()) return;
             _consentFlowStarted = true;
+            _umpRetryPending = false;
 
 #if SNACK_ADMOB_SDK
             var requestParams = new ConsentRequestParameters
@@ -572,48 +577,72 @@ namespace SnackAndLadder.Monetization
                 TagForUnderAgeOfConsent = _config.TagForUnderAgeOfConsent
             };
 
+            Debug.Log($"[SnackAds] Requesting Google UMP consent (testAds={Application.isEditor || Debug.isDebugBuild || _config.ForceTestAds}).");
+
             ConsentInformation.Update(requestParams, updateError => EnqueueMainThread(() =>
             {
                 if (updateError != null)
                 {
-                    Debug.LogWarning($"[AdMobManager] UMP consent update error ({updateError.ErrorCode}): {updateError.Message}");
+                    Debug.LogWarning($"[SnackAds] UMP consent update error ({updateError.ErrorCode}): {updateError.Message}");
                     // If consent was already obtained in a prior session, CanRequestAds() remains true.
                     if (ConsentInformation.CanRequestAds())
                     {
+                        _umpRetryAttempt = 0;
                         AnalyticsManager.Instance?.ApplyConsent(true, true, true);
                         InitializeMobileAdsSdk();
                     }
                     else
                     {
-                        // Allow retry later in session once connectivity returns.
+                        // Retry automatically with exponential backoff instead of staying dead for the session.
                         AnalyticsManager.Instance?.ApplyConsent(false, false, false);
                         _consentFlowStarted = false;
+                        ScheduleUmpConsentRetry();
                     }
                     OnPrivacyOptionsAvailabilityChanged?.Invoke();
                     return;
                 }
 
+                _umpRetryAttempt = 0;
                 ConsentForm.LoadAndShowConsentFormIfRequired(formError => EnqueueMainThread(() =>
                 {
                     if (formError != null)
                     {
-                        Debug.LogWarning($"[AdMobManager] UMP consent form error ({formError.ErrorCode}): {formError.Message}");
+                        Debug.LogWarning($"[SnackAds] UMP consent form error ({formError.ErrorCode}): {formError.Message}");
                     }
 
                     OnPrivacyOptionsAvailabilityChanged?.Invoke();
 
                     if (ConsentInformation.CanRequestAds())
                     {
+                        Debug.Log("[SnackAds] UMP consent resolved: CanRequestAds=true -> initializing AdMob + Unity Ads fallback.");
                         AnalyticsManager.Instance?.ApplyConsent(true, true, true);
                         InitializeMobileAdsSdk();
                     }
                     else
                     {
+                        Debug.LogWarning("[SnackAds] UMP consent resolved: CanRequestAds=false; ad requests remain paused.");
                         AnalyticsManager.Instance?.ApplyConsent(false, false, false);
                     }
                 }));
             }));
 #endif
+        }
+
+        private void ScheduleUmpConsentRetry()
+        {
+            if (_umpRetryPending || _sdkInitialized || _umpRetryAttempt >= 4) return;
+            _umpRetryPending = true;
+            _umpRetryAttempt++;
+            float delaySeconds = Mathf.Min(60f, 5f * Mathf.Pow(2f, _umpRetryAttempt - 1));
+            Debug.Log($"[SnackAds] Scheduling UMP consent retry #{_umpRetryAttempt} in {delaySeconds:F0}s.");
+            StartCoroutine(RetryAfterDelay(delaySeconds, () =>
+            {
+                _umpRetryPending = false;
+                if (!_sdkInitialized && !_consentFlowStarted)
+                {
+                    BeginConsentAndInitialization();
+                }
+            }));
         }
 
         private void InitializeMobileAdsSdk()
@@ -628,6 +657,11 @@ namespace SnackAndLadder.Monetization
             if (_sdkInitialized || _isInitializingSdk || !IsCurrentPlatformAllowed()) return;
             _isInitializingSdk = true;
 
+            Debug.Log($"[SnackAds] Initializing Google Mobile Ads (mode={(useUnityTestMode ? "TEST_ADS" : "LIVE")}, " +
+                      $"banner={ResolveUnitId(AdFormatType.Banner)}, " +
+                      $"interstitial={ResolveUnitId(AdFormatType.Interstitial)}, " +
+                      $"rewarded={ResolveUnitId(AdFormatType.Rewarded)}).");
+
             MobileAds.SetiOSAppPauseOnBackground(true);
 
             var reqConfig = new RequestConfiguration
@@ -641,10 +675,24 @@ namespace SnackAndLadder.Monetization
             };
             MobileAds.SetRequestConfiguration(reqConfig);
 
-            MobileAds.Initialize(_ => EnqueueMainThread(() =>
+            MobileAds.Initialize(initStatus => EnqueueMainThread(() =>
             {
                 _isInitializingSdk = false;
                 _sdkInitialized = true;
+
+                if (initStatus != null)
+                {
+                    var adapterMap = initStatus.getAdapterStatusMap();
+                    if (adapterMap != null)
+                    {
+                        foreach (var kv in adapterMap)
+                        {
+                            AdapterStatus st = kv.Value;
+                            Debug.Log($"[SnackAds] Mediation adapter {kv.Key} -> {st.InitializationState} ({st.Description}, {st.Latency}ms)");
+                        }
+                    }
+                }
+
                 PreloadAllFormats();
                 RefreshSurfaceVisuals();
             }));
@@ -692,7 +740,7 @@ namespace SnackAndLadder.Monetization
                 DestroyBanner();
             }
 
-            if (_bannerView == null)
+            if (_bannerView == null || _bannerView.IsDestroyed)
             {
                 _lastBannerLandscape = Screen.width > Screen.height;
                 AdSize adaptiveSize = AdSize.GetCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(AdSize.FullWidth);
@@ -701,7 +749,12 @@ namespace SnackAndLadder.Monetization
 
                 _bannerView.OnBannerAdLoaded += () => EnqueueMainThread(() =>
                 {
+                    _bannerRetryAttempt = 0;
+                    _bannerRetryPending = false;
                     _bannerLoaded = true;
+                    string adapter = _bannerView?.GetResponseInfo()?.GetMediationAdapterClassName() ?? "admob";
+                    Debug.Log($"[SnackAds] AdMob Banner loaded (adapter={adapter}).");
+
                     if (_policy != null && _policy.CanShowBannerOnSurface(_policy.CurrentSurface, DateTime.UtcNow.Ticks))
                     {
                         _unityFallback?.HideBanner();
@@ -719,10 +772,11 @@ namespace SnackAndLadder.Monetization
                 {
                     _bannerLoaded = false;
                     _bannerVisible = false;
-                    Debug.LogWarning($"[AdMobManager] Banner failed to load ({err}); attempting Unity Ads fallback.");
+                    Debug.LogWarning($"[SnackAds] AdMob Banner failed (code={err?.GetCode()}, msg={err?.GetMessage()}); falling back to Unity Ads & scheduling retry.");
                     if (_policy != null && _policy.CanShowBannerOnSurface(_policy.CurrentSurface, DateTime.UtcNow.Ticks))
                     {
                         _unityFallback?.ShowBanner();
+                        ScheduleBannerRetry();
                     }
                 });
 
@@ -736,13 +790,44 @@ namespace SnackAndLadder.Monetization
             }
             else
             {
-                // AdMob banner is still reloading or previously failed — show Unity Ads fallback if available
+                // AdMob banner previously failed or is still warming up — show Unity Ads fallback AND retry AdMob cleanly
                 _unityFallback?.ShowBanner();
+                if (!_bannerRetryPending)
+                {
+                    ScheduleBannerRetry();
+                }
             }
 #else
             _unityFallback?.ShowBanner();
 #endif
         }
+
+#if SNACK_ADMOB_SDK
+        private void ScheduleBannerRetry()
+        {
+            if (_bannerRetryPending || !_sdkInitialized) return;
+            _bannerRetryPending = true;
+            _bannerRetryAttempt = Math.Min(_bannerRetryAttempt + 1, 5);
+            float delaySeconds = Mathf.Min(60f, 5f * Mathf.Pow(2f, _bannerRetryAttempt - 1));
+            StartCoroutine(RetryAfterDelay(delaySeconds, () =>
+            {
+                _bannerRetryPending = false;
+                if (!_sdkInitialized || _policy == null) return;
+                if (!_policy.CanShowBannerOnSurface(_policy.CurrentSurface, DateTime.UtcNow.Ticks)) return;
+                if (_bannerLoaded) return;
+
+                if (_bannerView != null && !_bannerView.IsDestroyed)
+                {
+                    Debug.Log($"[SnackAds] Retrying AdMob Banner load (attempt #{_bannerRetryAttempt})...");
+                    _bannerView.LoadAd(new AdRequest());
+                }
+                else
+                {
+                    RefreshBannerForCurrentSurface(forceRecreate: true);
+                }
+            }));
+        }
+#endif
 
         private void HideBanner()
         {
@@ -791,12 +876,13 @@ namespace SnackAndLadder.Monetization
             {
                 if (error != null || ad == null)
                 {
-                    Debug.LogWarning($"[AdMobManager] Interstitial load failed: {error}");
+                    Debug.LogWarning($"[SnackAds] AdMob Interstitial load failed (code={error?.GetCode()}, msg={error?.GetMessage()}).");
                     ScheduleRetry(ref _interstitialRetryAttempt, LoadInterstitialAd);
                     return;
                 }
                 _interstitialRetryAttempt = 0;
                 _interstitialAd = ad;
+                Debug.Log($"[SnackAds] AdMob Interstitial loaded (adapter={ad.GetResponseInfo()?.GetMediationAdapterClassName() ?? "admob"}).");
             }));
 #endif
         }
@@ -1045,12 +1131,13 @@ namespace SnackAndLadder.Monetization
             {
                 if (error != null || ad == null)
                 {
-                    Debug.LogWarning($"[AdMobManager] Rewarded load failed: {error}");
+                    Debug.LogWarning($"[SnackAds] AdMob Rewarded load failed (code={error?.GetCode()}, msg={error?.GetMessage()}).");
                     ScheduleRetry(ref _rewardedRetryAttempt, LoadRewardedAd);
                     return;
                 }
                 _rewardedRetryAttempt = 0;
                 _rewardedAd = ad;
+                Debug.Log($"[SnackAds] AdMob Rewarded loaded (adapter={ad.GetResponseInfo()?.GetMediationAdapterClassName() ?? "admob"}).");
             }));
 #endif
         }

@@ -72,6 +72,21 @@ namespace SnackAndLadder.Editor
             return "SnackProjectBuilder.BuildAll succeeded: 5 scenes, 6 ScriptableObjects, 3 prefabs, 10 WAV audio clips configured.";
         }
 
+        public static void BuildAllBatch()
+        {
+            try
+            {
+                string summary = BuildAll();
+                Debug.Log($"[SnackProjectBuilder] {summary}");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[SnackProjectBuilder] BuildAllBatch FAILED: {ex}");
+                EditorApplication.Exit(1);
+            }
+        }
+
         [MenuItem("Snack & Ladder/Build Android APK")]
         public static string BuildAndroidApk()
         {
@@ -122,6 +137,73 @@ namespace SnackAndLadder.Editor
 
             long fileSize = File.Exists(apkPath) ? new FileInfo(apkPath).Length : 0;
             return $"ANDROID_BUILD_OK|Path={apkPath}|Bytes={fileSize}|Errors={summary.totalErrors}|Warnings={summary.totalWarnings}|Time={summary.totalTime.TotalSeconds:F1}s";
+        }
+
+        [MenuItem("Snack & Ladder/Build Android Test-Ads Debug APK (QA)")]
+        public static string BuildAndroidTestAdsDebugApk()
+        {
+            PrepareAndResolveAndroidForBuild();
+
+            string outputDir = Path.GetFullPath("Builds/Android");
+            Directory.CreateDirectory(outputDir);
+            string apkFileName = $"TheSnackAndLadderMultiplayer_v{PlayerSettings.bundleVersion}_TestAds_Debug.apk";
+            string apkPath = Path.Combine(outputDir, apkFileName);
+
+            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+            {
+                if (!EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
+                {
+                    throw new InvalidOperationException("Failed to switch active build target to Android.");
+                }
+            }
+
+            string[] scenes =
+            {
+                "Assets/Scenes/Boot/Boot.unity",
+                "Assets/Scenes/MainMenu/MainMenu.unity",
+                "Assets/Scenes/CharacterSelection/CharacterSelection.unity",
+                "Assets/Scenes/Lobby/Lobby.unity",
+                "Assets/Scenes/Gameplay/Gameplay.unity"
+            };
+
+            EditorUserBuildSettings.buildAppBundle = false;
+            PlayerSettings.Android.useCustomKeystore = false;
+
+            // BuildOptions.Development sets Debug.isDebugBuild = true, which automatically routes AdMob to
+            // Google Official Test Ad Unit IDs and Unity Ads fallback to testMode = true (100% policy-safe).
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = apkPath,
+                target = BuildTarget.Android,
+                options = BuildOptions.Development
+            };
+
+            UnityEditor.Build.Reporting.BuildReport report = BuildPipeline.BuildPlayer(options);
+            UnityEditor.Build.Reporting.BuildSummary summary = report.summary;
+
+            if (summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+            {
+                throw new InvalidOperationException($"Android Test-Ads Debug APK build failed: {summary.result} ({summary.totalErrors} errors, {summary.totalWarnings} warnings).");
+            }
+
+            long fileSize = File.Exists(apkPath) ? new FileInfo(apkPath).Length : 0;
+            return $"ANDROID_TEST_APK_OK|Path={apkPath}|Bytes={fileSize}|Errors={summary.totalErrors}|Warnings={summary.totalWarnings}|Time={summary.totalTime.TotalSeconds:F1}s";
+        }
+
+        public static void BuildAndroidTestAdsDebugApkBatch()
+        {
+            try
+            {
+                string summary = BuildAndroidTestAdsDebugApk();
+                Debug.Log($"[SnackProjectBuilder] {summary}");
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[SnackProjectBuilder] BuildAndroidTestAdsDebugApkBatch FAILED: {ex}");
+                EditorApplication.Exit(1);
+            }
         }
 
         [MenuItem("Snack & Ladder/Build Signed Android AAB (Play Store)")]
@@ -314,7 +396,7 @@ namespace SnackAndLadder.Editor
         {
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = SnackPalette.GameDisplayName;
-            PlayerSettings.bundleVersion = "1.1.1";
+            PlayerSettings.bundleVersion = "1.1.2";
 
             // Android configuration (IL2CPP + ARM64, Min API 26 for Firebase BoM 35.3.0 + Unity 6.6)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
@@ -322,13 +404,13 @@ namespace SnackAndLadder.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-            PlayerSettings.Android.bundleVersionCode = 3;
+            PlayerSettings.Android.bundleVersionCode = 4;
 
             // iOS configuration (ready for macOS Xcode export)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.iOS.targetOSVersionString = "15.0";
-            PlayerSettings.iOS.buildNumber = "3";
+            PlayerSettings.iOS.buildNumber = "4";
 
             // Default orientation starts Portrait for Splash & Menus; Gameplay switches to Landscape cleanly
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
@@ -337,13 +419,10 @@ namespace SnackAndLadder.Editor
             PlayerSettings.allowedAutorotateToLandscapeLeft = true;
             PlayerSettings.allowedAutorotateToLandscapeRight = true;
             PlayerSettings.runInBackground = true;
+            PlayerSettings.SplashScreen.backgroundColor = SnackPalette.CreamWarm;
 
-            // Native App Launcher Icon (512x512 full-bleed Snack & Ladder emblem for Android & iOS home screens)
-            Texture2D appIcon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/UI/AppIcon_512.png");
-            if (appIcon != null)
-            {
-                PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { appIcon }, IconKind.Any);
-            }
+            // Native App Launcher Icons: Android Adaptive (Bg + 66% safe-zone Fg), Round, Legacy (all 6 densities) + iOS + Default
+            ConfigureNativeAppIcons();
 
             // Keep Google Mobile Ads & Firebase Notification configs synchronized on every mobile configure/build
             AdMobEditorConfigurator.SyncAllAdMobAssets(logResult: false);
@@ -367,12 +446,106 @@ namespace SnackAndLadder.Editor
             }
         }
 
+        private static void ConfigureNativeAppIcons()
+        {
+            const string legacyIconPath = "Assets/Art/UI/AppIcon_512.png";
+            const string roundIconPath = "Assets/Art/UI/AppIcon_Round_512.png";
+            const string adaptiveBgPath = "Assets/Art/UI/AppIcon_AdaptiveBackground.png";
+            const string adaptiveFgPath = "Assets/Art/UI/AppIcon_AdaptiveForeground.png";
+
+            ConfigureLauncherIconImporter(legacyIconPath, opaque: true);
+            ConfigureLauncherIconImporter(roundIconPath, opaque: false);
+            ConfigureLauncherIconImporter(adaptiveBgPath, opaque: true);
+            ConfigureLauncherIconImporter(adaptiveFgPath, opaque: false);
+
+            Texture2D legacyIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(legacyIconPath);
+            Texture2D roundIcon = AssetDatabase.LoadAssetAtPath<Texture2D>(roundIconPath) ?? legacyIcon;
+            Texture2D adaptiveBg = AssetDatabase.LoadAssetAtPath<Texture2D>(adaptiveBgPath) ?? legacyIcon;
+            Texture2D adaptiveFg = AssetDatabase.LoadAssetAtPath<Texture2D>(adaptiveFgPath) ?? legacyIcon;
+
+            if (legacyIcon != null)
+            {
+                PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { legacyIcon }, IconKind.Any);
+            }
+
+            // Populate ALL supported Android Platform Icon kinds dynamically (Unity 6.6 deprecates
+            // compile-time Legacy/Round enum refs in favor of Adaptive / GetSupportedIconKindsForPlatform)
+            // so Unity never falls back to the default Unity cube or black adaptive background.
+            PlatformIconKind[] androidKinds = PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android);
+            if (androidKinds != null)
+            {
+                foreach (PlatformIconKind kind in androidKinds)
+                {
+                    PlatformIcon[] icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                    if (icons == null || icons.Length == 0) continue;
+
+                    for (int i = 0; i < icons.Length; i++)
+                    {
+                        if (icons[i].maxLayerCount >= 2 && adaptiveBg != null && adaptiveFg != null)
+                        {
+                            icons[i].SetTextures(new[] { adaptiveBg, adaptiveFg });
+                        }
+                        else if (legacyIcon != null)
+                        {
+                            Texture2D singleTex = kind.ToString().IndexOf("Round", StringComparison.OrdinalIgnoreCase) >= 0 && roundIcon != null
+                                ? roundIcon
+                                : legacyIcon;
+                            icons[i].SetTexture(singleTex);
+                        }
+                    }
+
+                    PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+                    Debug.Log($"[SnackProjectBuilder] Configured Android platform icons: {kind} ({icons.Length} density slots).");
+                }
+            }
+        }
+
+        private static void ConfigureLauncherIconImporter(string assetPath, bool opaque)
+        {
+            if (!File.Exists(assetPath))
+            {
+                Debug.LogWarning($"[SnackProjectBuilder] Launcher icon asset missing on disk: {assetPath}");
+                return;
+            }
+            var importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (importer == null)
+            {
+                AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+                importer = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            }
+            if (importer == null) return;
+
+            bool dirty = false;
+            if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; dirty = true; }
+            if (!importer.isReadable) { importer.isReadable = true; dirty = true; }
+            if (importer.mipmapEnabled) { importer.mipmapEnabled = false; dirty = true; }
+            if (importer.npotScale != TextureImporterNPOTScale.None) { importer.npotScale = TextureImporterNPOTScale.None; dirty = true; }
+            if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; dirty = true; }
+            if (importer.maxTextureSize != 512) { importer.maxTextureSize = 512; dirty = true; }
+
+            TextureImporterAlphaSource desiredAlpha = opaque
+                ? TextureImporterAlphaSource.None
+                : TextureImporterAlphaSource.FromInput;
+            if (importer.alphaSource != desiredAlpha) { importer.alphaSource = desiredAlpha; dirty = true; }
+            if (importer.alphaIsTransparency != !opaque) { importer.alphaIsTransparency = !opaque; dirty = true; }
+
+            if (dirty)
+            {
+                importer.SaveAndReimport();
+            }
+        }
+
         public static void ConfigureAllSpriteImporters()
         {
             string[] guids = AssetDatabase.FindAssets("t:Texture2D", new[] { "Assets/Art", "Assets/Resources/UI" });
             foreach (string guid in guids)
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
+                // Keep Android/iOS launcher icon textures as uncompressed readable Default textures
+                if (Path.GetFileName(path).StartsWith("AppIcon_", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 var importer = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (importer == null) continue;
 
@@ -911,7 +1084,7 @@ namespace SnackAndLadder.Editor
             var scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = referenceResolution;
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             scaler.matchWidthOrHeight = 0.5f;
             return canvas;
         }

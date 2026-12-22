@@ -40,10 +40,14 @@ namespace SnackAndLadder.Monetization
         public const string DefaultAndroidAppOpenUnitId = "ca-app-pub-9661048212416719/1668372982";
 
         // Unity Ads Android Fallback / Mediation Public Client Identifiers (NEVER store Stats API Key in client code!)
+        // Primary direct fallback uses standard Unity Monetization V2 placements; secondary fallback retains BP_* placements.
         public const string DefaultUnityAdsAndroidGameId = "800543634";
-        public const string DefaultUnityAdsAndroidBannerPlacement = "BP_Banner_Android";
-        public const string DefaultUnityAdsAndroidInterstitialPlacement = "BP_Interstitial_Android";
-        public const string DefaultUnityAdsAndroidRewardedPlacement = "BP_Rewarded_Android";
+        public const string DefaultUnityAdsAndroidBannerPlacement = "Banner_Android";
+        public const string DefaultUnityAdsAndroidInterstitialPlacement = "Interstitial_Android";
+        public const string DefaultUnityAdsAndroidRewardedPlacement = "Rewarded_Android";
+        public const string DefaultUnityAdsAndroidSecondaryBannerPlacement = "BP_Banner_Android";
+        public const string DefaultUnityAdsAndroidSecondaryInterstitialPlacement = "BP_Interstitial_Android";
+        public const string DefaultUnityAdsAndroidSecondaryRewardedPlacement = "BP_Rewarded_Android";
 
         // Official Google AdMob Test Ad Unit IDs (automatically enforced in Unity Editor & Development Builds)
         public const string GoogleTestAndroidBannerUnitId = "ca-app-pub-3940256099942544/9214589741";
@@ -95,6 +99,9 @@ namespace SnackAndLadder.Monetization
         public string UnityAdsAndroidBannerPlacementId = DefaultUnityAdsAndroidBannerPlacement;
         public string UnityAdsAndroidInterstitialPlacementId = DefaultUnityAdsAndroidInterstitialPlacement;
         public string UnityAdsAndroidRewardedPlacementId = DefaultUnityAdsAndroidRewardedPlacement;
+        public string UnityAdsAndroidSecondaryBannerPlacementId = DefaultUnityAdsAndroidSecondaryBannerPlacement;
+        public string UnityAdsAndroidSecondaryInterstitialPlacementId = DefaultUnityAdsAndroidSecondaryInterstitialPlacement;
+        public string UnityAdsAndroidSecondaryRewardedPlacementId = DefaultUnityAdsAndroidSecondaryRewardedPlacement;
 
         [Header("Per-Format Switches (Streamlined Play-Session Timeline)")]
         public bool BannerEnabled = true;
@@ -239,6 +246,20 @@ namespace SnackAndLadder.Monetization
                 AdFormatType.Banner => TrimOrEmpty(UnityAdsAndroidBannerPlacementId),
                 AdFormatType.Interstitial => TrimOrEmpty(UnityAdsAndroidInterstitialPlacementId),
                 AdFormatType.Rewarded => TrimOrEmpty(UnityAdsAndroidRewardedPlacementId),
+                _ => string.Empty
+            };
+        }
+
+        public string ResolveUnitySecondaryPlacementId(AdFormatType format, AdPlatformTarget platform)
+        {
+            if (!AdsEnabled || !UnityAdsFallbackEnabled || !IsFormatEnabled(format)) return string.Empty;
+            if (platform != AdPlatformTarget.Android || !AndroidEnabled) return string.Empty;
+
+            return format switch
+            {
+                AdFormatType.Banner => TrimOrEmpty(UnityAdsAndroidSecondaryBannerPlacementId),
+                AdFormatType.Interstitial => TrimOrEmpty(UnityAdsAndroidSecondaryInterstitialPlacementId),
+                AdFormatType.Rewarded => TrimOrEmpty(UnityAdsAndroidSecondaryRewardedPlacementId),
                 _ => string.Empty
             };
         }

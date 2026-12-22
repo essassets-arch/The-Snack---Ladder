@@ -106,13 +106,17 @@ namespace SnackAndLadder.Editor
                 asset.PopulateProductionDefaults();
                 EditorUtility.SetDirty(asset);
             }
-            else if (string.IsNullOrWhiteSpace(asset.Config.UnityAdsAndroidGameId))
+            else if (string.IsNullOrWhiteSpace(asset.Config.UnityAdsAndroidGameId)
+                     || string.Equals(asset.Config.UnityAdsAndroidBannerPlacementId, "BP_Banner_Android", StringComparison.Ordinal))
             {
                 asset.Config.UnityAdsFallbackEnabled = true;
                 asset.Config.UnityAdsAndroidGameId = AdMobConfigData.DefaultUnityAdsAndroidGameId;
                 asset.Config.UnityAdsAndroidBannerPlacementId = AdMobConfigData.DefaultUnityAdsAndroidBannerPlacement;
                 asset.Config.UnityAdsAndroidInterstitialPlacementId = AdMobConfigData.DefaultUnityAdsAndroidInterstitialPlacement;
                 asset.Config.UnityAdsAndroidRewardedPlacementId = AdMobConfigData.DefaultUnityAdsAndroidRewardedPlacement;
+                asset.Config.UnityAdsAndroidSecondaryBannerPlacementId = AdMobConfigData.DefaultUnityAdsAndroidSecondaryBannerPlacement;
+                asset.Config.UnityAdsAndroidSecondaryInterstitialPlacementId = AdMobConfigData.DefaultUnityAdsAndroidSecondaryInterstitialPlacement;
+                asset.Config.UnityAdsAndroidSecondaryRewardedPlacementId = AdMobConfigData.DefaultUnityAdsAndroidSecondaryRewardedPlacement;
                 EditorUtility.SetDirty(asset);
             }
             return asset;

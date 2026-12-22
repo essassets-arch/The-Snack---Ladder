@@ -48,6 +48,9 @@ namespace SnackAndLadder.UI
         private UnityEngine.UI.Image _tapBadgeImage;
         private TextMeshProUGUI _tapBadgeLabel;
         private Transform _playerListContainer;
+        private RectTransform _playerListRect;
+        private VerticalLayoutGroup _playerListLayout;
+        private float _lastPlayerListHeight = -1f;
         private bool _canHumanRollNow;
 
         // Pause & Winner Overlays
@@ -107,10 +110,28 @@ namespace SnackAndLadder.UI
                     _diceGlowRing.color = new Color(SnackPalette.GoldenYellow.r, SnackPalette.GoldenYellow.g, SnackPalette.GoldenYellow.b, pulse);
                 }
             }
+
+            if (_playerListRect != null && _playerCards.Count > 0)
+            {
+                float h = _playerListRect.rect.height;
+                if (h > 64f && Mathf.Abs(h - _lastPlayerListHeight) > 1.5f)
+                {
+                    UpdateResponsivePlayerCardHeights();
+                }
+            }
         }
 
         public void BuildLandscapeHud()
         {
+            // Belt-and-suspenders: guarantee Gameplay CanvasScaler uses Expand mode so 20:9/21:9/22:9
+            // notched phones never shrink logical height below 1080 and never clip 4P PlayerCards.
+            CanvasScaler scaler = GetComponentInParent<CanvasScaler>();
+            if (scaler != null)
+            {
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1920f, 1080f);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            }
             Transform safeRoot = transform.Find("SafeAreaRoot");
             if (safeRoot == null)
             {
@@ -158,16 +179,19 @@ namespace SnackAndLadder.UI
             // Compact VerticalLayoutGroup: childForceExpandHeight = FALSE prevents 2P cards from stretching to 400px!
             var listGo = new GameObject("PlayerCardList", typeof(RectTransform), typeof(VerticalLayoutGroup));
             listGo.transform.SetParent(leftPlaque.face, false);
-            SetAnchored(listGo.GetComponent<RectTransform>(), new Vector2(0.035f, 0.105f), new Vector2(0.965f, 0.888f));
+            _playerListRect = listGo.GetComponent<RectTransform>();
+            SetAnchored(_playerListRect, new Vector2(0.035f, 0.105f), new Vector2(0.965f, 0.888f));
             var vlg = listGo.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 12f;
+            vlg.spacing = 10f;
             vlg.padding = new RectOffset(4, 4, 4, 4);
             vlg.childAlignment = TextAnchor.UpperCenter;
             vlg.childControlWidth = true;
             vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
             vlg.childForceExpandHeight = false;
+            _playerListLayout = vlg;
             _playerListContainer = listGo.transform;
+            _lastPlayerListHeight = -1f;
 
             // Subtle classic goal legend pill pinned cleanly at bottom of left tray
             var legendPill = SnackUiFactory.CreatePill(leftPlaque.face, "BoardGoalPill", new Color(0.26f, 0.13f, 0.05f, 0.82f));
@@ -378,16 +402,60 @@ namespace SnackAndLadder.UI
                 card.UpdateSquare(pc.CurrentSquare);
                 _playerCards.Add(card);
             }
+
+            _lastPlayerListHeight = -1f;
+            UpdateResponsivePlayerCardHeights();
+        }
+
+        private void UpdateResponsivePlayerCardHeights()
+        {
+            if (_playerListRect == null || _playerCards.Count == 0) return;
+
+            Canvas.ForceUpdateCanvases();
+            float availHeight = _playerListRect.rect.height;
+            int count = _playerCards.Count;
+            float spacing = count >= 4 ? 8f : 12f;
+            if (_playerListLayout != null)
+            {
+                _playerListLayout.spacing = spacing;
+            }
+
+            float cardHeight;
+            if (availHeight > 120f)
+            {
+                _lastPlayerListHeight = availHeight;
+                float padV = _playerListLayout != null ? (_playerListLayout.padding.top + _playerListLayout.padding.bottom) : 8f;
+                float rawPerCard = (availHeight - padV - spacing * (count - 1)) / count;
+                cardHeight = Mathf.Clamp(rawPerCard, 84f, 152f);
+            }
+            else
+            {
+                cardHeight = count >= 4 ? 136f : 152f;
+            }
+
+            for (int i = 0; i < _playerCards.Count; i++)
+            {
+                if (_playerCards[i] == null) continue;
+                LayoutElement le = _playerCards[i].GetComponent<LayoutElement>();
+                if (le != null)
+                {
+                    le.minHeight = Mathf.Min(84f, cardHeight);
+                    le.preferredHeight = cardHeight;
+                    le.flexibleHeight = 0f;
+                }
+            }
+
+            LayoutRebuilder.MarkLayoutForRebuild(_playerListRect);
         }
 
         private static PlayerCardView CreatePlayerCardWidget(Transform parent)
         {
-            // Compact fixed-height card so 2P/3P/4P matches ALWAYS look rich & properly proportioned!
+            // Compact responsive card so 2P/3P/4P matches ALWAYS look rich & never overflow tall notched screens!
             var rootGo = new GameObject("PlayerCard", typeof(RectTransform), typeof(LayoutElement));
             rootGo.transform.SetParent(parent, false);
             var le = rootGo.GetComponent<LayoutElement>();
-            le.minHeight = 140f;
-            le.preferredHeight = 160f;
+            le.minHeight = 84f;
+            le.preferredHeight = 148f;
             le.flexibleHeight = 0f;
 
             var view = rootGo.AddComponent<PlayerCardView>();

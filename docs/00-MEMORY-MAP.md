@@ -4,7 +4,8 @@
 - **Project Path:** `D:\Snakes and ladders\The Snack & Ladder`
 - **Unity Version:** `6000.3.29f1` (URP 17.3.0, uGUI 2.0.0/TMP, Input System 1.20.1)
 - **Cloud Project:** `cb50a1cf-309b-4c49-a801-6e04d8421c0c` (`emperorsmartsolutions`)
-- **Bundle ID:** `com.emperorsmartsolutions.snackandladder`
+- **Bundle ID:** `com.emperorsmartsolutions.snackandladdermultiplayer`
+- **Current Release:** `v1.1.2 (versionCode 4)` — Android Adaptive/Legacy icons (`ldpi`..`xxxhdpi`), post-rotation `SafeArea` board framing, native UI-thread `SnackUnityAdsBridge.java` + AdMob retries, and Test-Ads QA APK pipeline.
 
 ## 5 Scenes → 15 Screens Mapping
 1. `Assets/Scenes/Boot/Boot.unity` (Portrait): **1. Splash Screen**
@@ -38,8 +39,9 @@
 | `SettingsManager` | `Scripts/Settings/` | `PlayerPrefs` persistence for audio, haptics, animation speed |
 | `AdMobConfigSO` | `Scripts/Monetization/` | Single-source Android AdMob App/Unit IDs (`~7555445285`), automatic Editor/Debug Test IDs & pacing config |
 | `AdMobPacingPolicy` | `Scripts/Monetization/` | Pure C# anti-ban pacing engine (zero active-gameplay ads, non-overlap, 30m Ad-Free Pass, 4h App Open) |
-| `AdMobManager` | `Scripts/Monetization/` | Persistent Google Mobile Ads `11.7.0` + UMP consent controller for all 6 AdMob formats + Unity Ads fallback |
-| `UnityAdsFallbackController` | `Scripts/Monetization/` | Direct Android Unity Ads `4.22.0` fallback + UMP consent MetaData bridge (Banner, Interstitial, Rewarded) |
+| `AdMobManager` | `Scripts/Monetization/` | Persistent Google Mobile Ads `11.7.0` + UMP consent controller (with UMP & Banner backoff retries and `[SnackAds]` adapter/error diagnostics) + Unity Ads fallback |
+| `UnityAdsFallbackController` | `Scripts/Monetization/` | C# wrapper over native Android UI-thread `Assets/Plugins/Android/SnackUnityAdsBridge.java` (`UnityAds` 4.22 consent, primary Waterfall + secondary `BP_*` failover, Edge-to-Edge bottom insets, backoff retries) |
+| `SnackAndroidIconPostProcessor` | `Scripts/Editor/` | `IPostGenerateGradleAndroidProject` hook replacing Unity 6.6's default `mipmap-mdpi/app_icon.png` cube with crisp Snack & Ladder `app_icon.png` across all 6 Android densities (`ldpi`..`xxxhdpi`) |
 | `RewardedInterstitialIntroModal` | `Scripts/Monetization/` | Policy-compliant opt-out countdown intro dialog before Rewarded Interstitial offers |
 | `AdMobEditorConfigurator` | `Scripts/Editor/` | Auto-syncs `GoogleMobileAdsSettings.asset`, `DefaultAdMobConfig.asset`, and Android 13+ `AD_ID` permission |
 | `FirebaseNotificationConfigSO` | `Scripts/Notifications/` | Single-source FCM project (`ess-multigame-notifications`), channel (`ess_snack_ladder_alerts`), deep link (`snackladder`), topics & prompt rules |
@@ -57,7 +59,7 @@
 - **Unity Ads Mediation & Fallback Native Deps:** `Assets/Scripts/Editor/UnityAdsMediationDependencies.xml` (`com.google.ads.mediation:unity:4.22.0.0` + `com.unity3d.ads:unity-ads:4.22.0` — zero duplicate-class conflict with standalone `com.unity.ads`)
 - **Android AdMob App ID:** `ca-app-pub-9661048212416719~7555445285` (iOS disabled until separate iOS IDs are supplied)
 - **Android AdMob Units (Streamlined Play-Session Timeline):** Banner `.../3420438352` (bottom of Lobby/Mode/CharSelect/OnlineLobby/Profile — zero on launch splash/gameplay/victory), Interstitial `.../6565476447` (silently preloaded on match start; plays on `BACK TO LOBBY` or `PLAY AGAIN` when 120s cooldown passed & Ad-Free off), Rewarded `.../4546138564` (opt-in on Lobby & Victory Popup → 30m Ad-Free Pass). Optional units stored & validated in `DefaultAdMobConfig.asset` but disabled by default for clean UX: App Open `.../1668372982`, Native Advanced `.../3775661577`, Rewarded Interstitial `.../4350376646`.
-- **Unity Ads Android Fallback / Mediation:** Game ID `800543634`, Banner `BP_Banner_Android`, Interstitial `BP_Interstitial_Android`, Rewarded `BP_Rewarded_Android` *(Stats API Key kept strictly in AdMob Console, NEVER in repository)*
+- **Unity Ads Android Fallback / Mediation:** Game ID `800543634`, Primary Direct Fallback (Monetization V2 unified placements): Banner `Banner_Android`, Interstitial `Interstitial_Android`, Rewarded `Rewarded_Android`; Secondary Fallback / Mediation placements: `BP_Banner_Android`, `BP_Interstitial_Android`, `BP_Rewarded_Android` *(Stats API Key kept strictly in AdMob Console, NEVER in repository)*
 - **Google Analytics (Firebase Analytics / GA4 — Consent Mode v2):** `com.google.firebase:firebase-analytics` via `firebase-bom:35.3.0` (`mainTemplate.gradle`), privacy-first disabled defaults in `AndroidManifest.xml`, native `SnackAnalyticsBridge.java`, `FirebaseAnalyticsService.cs` + `AnalyticsManager.cs` synced with Google UMP consent (zero PII, resets on consent withdrawal).
 - **Firebase Cloud Messaging (Android — Central ESS Multi-Game Pack, Game #9 `snack_and_ladder` — `com.ess.multigame-notifications` v1.1.0 ACTIVE):** Project `ess-multigame-notifications` (`403886749307`, App ID `1:403886749307:android:1efc5c0c0117d12e96d4de`) in `Assets/Plugins/Android/google-services.json`, UPM dependency `com.ess.multigame-notifications@1.1.0` (`file:../../../push-admin/packages/com.ess.multigame-notifications`), `Assets/Plugins/Android/AndroidManifest.xml` (`firebase_messaging_installation_id_enabled=true`, `ESSFirebaseMessagingService`, `ess_snack_ladder_alerts`, `usesCleartextTraffic="false"`), `Assets/Resources/ESSNotificationSettings.asset`, `ESSGamePushBootstrap.cs`, `ESSGamePushEditorHelper.cs`, `com.google.gms.google-services:4.6.0` (`baseProjectTemplate.gradle` + `launcherTemplate.gradle`) + `firebase-bom:35.3.0` (`firebase-messaging` + `firebase-appcheck-playintegrity` in `mainTemplate.gradle`) + branded `SnackNotificationResources.androidlib` (`ic_stat_snack_notification`, `#FF8A2B`). FID mode + Play Integrity App Check + central backend sync (`https://push-api.emperorsmartsolutions.com`) + foreground push toast banners are all active.
 
