@@ -5,7 +5,7 @@
 - **Unity Version:** `6000.3.29f1` (URP 17.3.0, uGUI 2.0.0/TMP, Input System 1.20.1)
 - **Cloud Project:** `cb50a1cf-309b-4c49-a801-6e04d8421c0c` (`emperorsmartsolutions`)
 - **Bundle ID:** `com.emperorsmartsolutions.snackandladdermultiplayer`
-- **Current Release:** `v1.1.2 (versionCode 4)` — Android Adaptive/Legacy icons (`ldpi`..`xxxhdpi`), post-rotation `SafeArea` board framing, native UI-thread `SnackUnityAdsBridge.java` + AdMob retries, and Test-Ads QA APK pipeline.
+- **Current Release:** `v1.1.3 (versionCode 5)` — Unified 100% native Android UI-thread `SnackAdsBridge.java` (UMP 4.0 + AdMob + Unity Ads fallback, `[Preserve]` callbacks, pre-attached Edge-to-Edge banners), `OpenGLES3` primary + `vulkanEnablePreTransform=0` + stale Portrait `SafeArea` guard + URP camera rebuild, verified live on Android 15 Emulator.
 
 ## 5 Scenes → 15 Screens Mapping
 1. `Assets/Scenes/Boot/Boot.unity` (Portrait): **1. Splash Screen**
@@ -39,8 +39,8 @@
 | `SettingsManager` | `Scripts/Settings/` | `PlayerPrefs` persistence for audio, haptics, animation speed |
 | `AdMobConfigSO` | `Scripts/Monetization/` | Single-source Android AdMob App/Unit IDs (`~7555445285`), automatic Editor/Debug Test IDs & pacing config |
 | `AdMobPacingPolicy` | `Scripts/Monetization/` | Pure C# anti-ban pacing engine (zero active-gameplay ads, non-overlap, 30m Ad-Free Pass, 4h App Open) |
-| `AdMobManager` | `Scripts/Monetization/` | Persistent Google Mobile Ads `11.7.0` + UMP consent controller (with UMP & Banner backoff retries and `[SnackAds]` adapter/error diagnostics) + Unity Ads fallback |
-| `UnityAdsFallbackController` | `Scripts/Monetization/` | C# wrapper over native Android UI-thread `Assets/Plugins/Android/SnackUnityAdsBridge.java` (`UnityAds` 4.22 consent, primary Waterfall + secondary `BP_*` failover, Edge-to-Edge bottom insets, backoff retries) |
+| `AdMobManager` | `Scripts/Monetization/` | Persistent monetization coordinator backed on Android by unified native UI-thread `Assets/Plugins/Android/SnackAdsBridge.java` (UMP 4.0 + AdMob primary + Unity Ads 4.22 fallback), `[Preserve] public` callbacks, show watchdogs, and Debug-only QA status strip |
+| `UnityAdsFallbackController` | `Scripts/Monetization/` | Compatibility facade querying `SnackAdsBridge.java` readiness states |
 | `SnackAndroidIconPostProcessor` | `Scripts/Editor/` | `IPostGenerateGradleAndroidProject` hook replacing Unity 6.6's default `mipmap-mdpi/app_icon.png` cube with crisp Snack & Ladder `app_icon.png` across all 6 Android densities (`ldpi`..`xxxhdpi`) |
 | `RewardedInterstitialIntroModal` | `Scripts/Monetization/` | Policy-compliant opt-out countdown intro dialog before Rewarded Interstitial offers |
 | `AdMobEditorConfigurator` | `Scripts/Editor/` | Auto-syncs `GoogleMobileAdsSettings.asset`, `DefaultAdMobConfig.asset`, and Android 13+ `AD_ID` permission |

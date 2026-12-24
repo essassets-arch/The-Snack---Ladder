@@ -77,7 +77,10 @@ namespace SnackAndLadder.UI
         {
             GameManager gm = GameManager.EnsureExists();
             UIManager.EnsureExists();
-            OrientationManager.Instance?.SetLandscapeMode();
+            if (OrientationManager.Instance != null && !OrientationManager.Instance.IsLandscapeMode)
+            {
+                OrientationManager.Instance.SetLandscapeMode();
+            }
             AdMobManager.Instance?.SetSurface(AdPlacementSurface.ActiveGameplay);
 
             MatchConfig config = gm.ActiveMatchConfig ?? MatchConfig.CreateQuickDemo(4, withBots: true);
@@ -101,6 +104,22 @@ namespace SnackAndLadder.UI
             }
 
             ActiveMatchController?.BeginMatch(config);
+            StartCoroutine(PostStartRefitRoutine());
+        }
+
+        private System.Collections.IEnumerator PostStartRefitRoutine()
+        {
+            // Safety net for direct scene loads (e.g. Online NGO scene sync) so camera & safe area
+            // always refit cleanly once Android finishes rotating into Landscape.
+            yield return null;
+            yield return null;
+            var safeFitters = FindObjectsByType<SafeAreaFitter>(FindObjectsSortMode.None);
+            for (int i = 0; i < safeFitters.Length; i++)
+            {
+                safeFitters[i]?.ApplySafeArea();
+            }
+            Canvas.ForceUpdateCanvases();
+            cameraFitter?.FitBoard();
         }
     }
 }

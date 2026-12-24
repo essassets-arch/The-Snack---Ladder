@@ -114,17 +114,28 @@ namespace SnackAndLadder.Core
                 yield return null;
             }
 
-            // 4. Wait until Android/iOS finishes rotating AND Screen.safeArea settles for 2 frames.
+            // 4. Wait until Android/iOS finishes rotating AND Screen.safeArea is plausible & stable.
             if (OrientationManager.Instance != null)
             {
-                yield return OrientationManager.Instance.WaitForOrientationAndSafeAreaSettle(landscape, 0.85f);
+                yield return OrientationManager.Instance.WaitForOrientationAndSafeAreaSettle(landscape, 1.1f);
             }
             else
             {
                 yield return null;
             }
 
-            // 5. Force immediate SafeArea, Canvas, and BoardCameraFitter recalculation before fading in.
+            // 5. Force URP camera viewport & attachment rebuild at full post-rotation display dimensions.
+            Camera mainCam = Camera.main;
+            if (mainCam != null)
+            {
+                mainCam.rect = new Rect(0f, 0f, 1f, 1f);
+                mainCam.ResetAspect();
+                mainCam.enabled = false;
+                yield return null;
+                mainCam.enabled = true;
+            }
+
+            // 6. Force immediate SafeArea, Canvas, and BoardCameraFitter recalculation before fading in.
             var safeFitters = FindObjectsByType<UI.SafeAreaFitter>(FindObjectsSortMode.None);
             for (int i = 0; i < safeFitters.Length; i++)
             {

@@ -1,36 +1,33 @@
 using System;
-using System.Collections;
-using System.Collections.Concurrent;
+using TMPro;
 using UnityEngine;
+using UnityEngine.Scripting;
+using UnityEngine.UI;
 using SnackAndLadder.Analytics;
 using SnackAndLadder.Audio;
 using SnackAndLadder.Core;
 using SnackAndLadder.UI;
 
-#if SNACK_ADMOB_SDK
-using GoogleMobileAds.Api;
-using GoogleMobileAds.Common;
-using GoogleMobileAds.Ump.Api;
-#endif
-
 namespace SnackAndLadder.Monetization
 {
     /// <summary>
-    /// Persistent Google AdMob controller managing all 6 ad formats with strict policy compliance:
-    /// 1. Adaptive Anchored Banner (Menus/Lobby only — ZERO during active gameplay)
-    /// 2. Interstitial (Post-match exit transitions only, capped &amp; cooldown-protected)
-    /// 3. Rewarded Interstitial (Optional post-match intro dialog granting 1 Ad-Free Next Match)
-    /// 4. Rewarded Video (Explicit opt-in granting 30-Minute Ad-Free Time Pass)
-    /// 5. Native Advanced Overlay (Themed card on Winner Screen only — never overlapping Banner)
-    /// 6. App Open Ad (Background resume after >= 4h cooldown, skipped on Day-0 first launch)
-    ///
-    /// Enforces Google UMP consent before MobileAds.Initialize() and automatically uses Google's
-    /// official Test Ad Unit IDs in Editor and Development Builds.
+    /// Persistent monetization coordinator backed on Android by the unified 100% native UI-thread
+    /// SnackAdsBridge.java (Google UMP 4.0 + Google Mobile Ads primary + Unity Ads 4.22 direct fallback).
+    /// Enforces the exact policy-safe play-session timeline via AdMobPacingPolicy:
+    /// - Lobby / Menu / Profile: Bottom adaptive Banner (AdMob primary -> Unity Ads fallback)
+    /// - Active Gameplay: ZERO ads on screen; silently preloads post-match Interstitial
+    /// - Winner Popup: Optional 30-Minute Ad-Free Rewarded video
+    /// - Post-Match Exit (MAIN LOBBY / PLAY AGAIN): Interstitial when 120s cooldown passed &amp; Ad-Free off
+    /// - Development / Test-Ads Builds: Automatically enforces Google Official Test IDs + Unity testMode
+    ///   and displays a compact Debug-only QA diagnostics strip (strictly excluded from Production builds).
     /// </summary>
+    [Preserve]
     public sealed class AdMobManager : MonoBehaviour
     {
         public static AdMobManager Instance { get; private set; }
 
+        private const string BridgeClass = "com.emperorsmartsolutions.snackandladder.ads.SnackAdsBridge";
+        private const string UnityPlayerClass = "com.unity3d.player.UnityPlayer";
         private const string PrefKeyAdFreeUntilUtc = "Snack_AdFreeUntilUtcTicks";
         private const string PrefKeyAdFreeMatches = "Snack_AdFreeMatchesRemaining";
         private const string PrefKeyHasLaunchedBefore = "Snack_HasLaunchedBefore";
@@ -42,43 +39,33 @@ namespace SnackAndLadder.Monetization
 
         private AdMobConfigData _config;
         private AdMobPacingPolicy _policy;
-        private RewardedInterstitialIntroModal _introModal;
         private UnityAdsFallbackController _unityFallback;
-        private readonly ConcurrentQueue<Action> _mainThreadActions = new ConcurrentQueue<Action>();
 
-        private bool _consentFlowStarted;
-        private bool _umpRetryPending;
-        private int _umpRetryAttempt;
+        private bool _canRequestAds;
+        private bool _privacyOptionsRequired;
         private bool _sdkInitialized;
         private bool _bannerVisible;
+        private bool _interstitialReady;
+        private bool _rewardedReady;
         private bool _lastBannerLandscape;
+        private string _latestDiagnostics = "Initializing...";
 
-#if SNACK_ADMOB_SDK
-        private bool _isInitializingSdk;
-        private bool _bannerLoaded;
-        private bool _bannerRetryPending;
-        private bool _nativeLoaded;
-        private bool _nativeRendered;
-        private long _appOpenLoadedUtcTicks;
+        // Pending full-screen callbacks + watchdogs (guarantees UI transitions never hang)
+        private Action _pendingInterstitialContinue;
+        private bool _interstitialShowConfirmed;
+        private float _interstitialWatchdogDeadline = -1f;
 
-        private int _bannerRetryAttempt;
-        private int _interstitialRetryAttempt;
-        private int _rewardedRetryAttempt;
-        private int _rewardedInterstitialRetryAttempt;
-        private int _nativeRetryAttempt;
-        private int _appOpenRetryAttempt;
+        private Action<bool> _pendingRewardedCallback;
+        private bool _rewardedShowConfirmed;
+        private float _rewardedWatchdogDeadline = -1f;
 
-        private BannerView _bannerView;
-        private InterstitialAd _interstitialAd;
-        private RewardedAd _rewardedAd;
-        private RewardedInterstitialAd _rewardedInterstitialAd;
-        private NativeOverlayAd _nativeOverlayAd;
-        private AppOpenAd _appOpenAd;
-#endif
+        // Debug-only QA diagnostics strip (never instantiated in Production Release AAB)
+        private TextMeshProUGUI _debugDiagLabel;
 
         public AdMobConfigData ActiveConfig => _config;
         public AdMobPacingPolicy Policy => _policy;
         public AdPlacementSurface CurrentSurface => _policy != null ? _policy.CurrentSurface : AdPlacementSurface.Splash;
+        public string LatestDiagnostics => _latestDiagnostics;
 
         public bool IsAdFreeActive => _policy != null && _policy.IsAnyAdFreeActive(DateTime.UtcNow.Ticks);
         public int RemainingAdFreeMinutes => _policy != null ? _policy.GetRemainingAdFreeMinutes(DateTime.UtcNow.Ticks) : 0;
@@ -88,11 +75,10 @@ namespace SnackAndLadder.Monetization
         {
             get
             {
-                bool unityReady = _unityFallback != null && _unityFallback.IsRewardedReady;
-#if SNACK_ADMOB_SDK
-                return (_sdkInitialized && _rewardedAd != null && _rewardedAd.CanShowAd()) || unityReady;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                return _rewardedReady || QueryBridgeBool("isRewardedReady");
 #else
-                return unityReady;
+                return _sdkInitialized && _rewardedReady;
 #endif
             }
         }
@@ -101,10 +87,10 @@ namespace SnackAndLadder.Monetization
         {
             get
             {
-#if SNACK_ADMOB_SDK
-                return ConsentInformation.PrivacyOptionsRequirementStatus == PrivacyOptionsRequirementStatus.Required;
+#if UNITY_ANDROID && !UNITY_EDITOR
+                return _privacyOptionsRequired || QueryBridgeBool("isPrivacyOptionsRequired");
 #else
-                return false;
+                return _privacyOptionsRequired;
 #endif
             }
         }
@@ -128,30 +114,18 @@ namespace SnackAndLadder.Monetization
 
             LoadConfiguration();
             InitializePolicyState();
-
-            _introModal = gameObject.AddComponent<RewardedInterstitialIntroModal>();
             _unityFallback = gameObject.AddComponent<UnityAdsFallbackController>();
 
-#if SNACK_ADMOB_SDK
-            AppStateEventNotifier.AppStateChanged += HandleAppStateChanged;
-#endif
-            BeginConsentAndInitialization();
+            if (Debug.isDebugBuild)
+            {
+                BuildDebugDiagnosticsOverlay();
+            }
+
+            InitializeNativeAdsBridge();
         }
 
         private void Update()
         {
-            while (_mainThreadActions.TryDequeue(out Action action))
-            {
-                try
-                {
-                    action?.Invoke();
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogWarning($"[AdMobManager] Deferred main-thread action error: {ex.Message}");
-                }
-            }
-
             // Rebuild adaptive banner cleanly if orientation changes while displayed on a menu screen.
             if (_bannerVisible && _policy != null)
             {
@@ -159,22 +133,35 @@ namespace SnackAndLadder.Monetization
                 if (landscapeNow != _lastBannerLandscape)
                 {
                     _lastBannerLandscape = landscapeNow;
-                    RefreshBannerForCurrentSurface(forceRecreate: true);
+                    RefreshBannerOrientationOnAndroid();
                 }
+            }
+
+            // Interstitial show-start watchdog (4.5s) — ensures navigation never stalls
+            if (_pendingInterstitialContinue != null &&
+                !_interstitialShowConfirmed &&
+                _interstitialWatchdogDeadline > 0f &&
+                Time.realtimeSinceStartup >= _interstitialWatchdogDeadline)
+            {
+                Debug.LogWarning("[SnackAds] Interstitial show watchdog elapsed; resuming navigation cleanly.");
+                FinishPendingInterstitial(wasShown: false, network: "timeout");
+            }
+
+            // Rewarded show-start watchdog (10s) — releases button cleanly without unearned reward
+            if (_pendingRewardedCallback != null &&
+                !_rewardedShowConfirmed &&
+                _rewardedWatchdogDeadline > 0f &&
+                Time.realtimeSinceStartup >= _rewardedWatchdogDeadline)
+            {
+                Debug.LogWarning("[SnackAds] Rewarded show watchdog elapsed; releasing callback.");
+                UIManager.Instance?.ShowToast("Reward video timed out — please try again.");
+                FinishPendingRewarded(earned: false, network: "timeout");
             }
         }
 
         private void OnDestroy()
         {
-#if SNACK_ADMOB_SDK
-            AppStateEventNotifier.AppStateChanged -= HandleAppStateChanged;
-            DestroyBanner();
-            DestroyInterstitial();
-            DestroyRewarded();
-            DestroyRewardedInterstitial();
-            DestroyNativeOverlay();
-            DestroyAppOpen();
-#endif
+            HideAllOverlaysImmediate();
             if (Instance == this) Instance = null;
         }
 
@@ -188,81 +175,68 @@ namespace SnackAndLadder.Monetization
         }
 
         /// <summary>
-        /// Notifies AdMobManager of the currently visible screen surface so Banners and
-        /// Native Overlays strictly respect active-gameplay and non-overlap rules.
+        /// Notifies AdMobManager of the currently visible screen surface so Banners strictly
+        /// respect active-gameplay and non-overlap rules.
         /// </summary>
         public void SetSurface(AdPlacementSurface surface)
         {
             if (_policy == null) return;
             _policy.SetSurface(surface);
 
-            // Retry UMP/SDK initialization cleanly if the player started offline and later regained connectivity.
-            if (!_sdkInitialized && !_consentFlowStarted && surface == AdPlacementSurface.MainLobby)
+            if (!_canRequestAds && surface == AdPlacementSurface.MainLobby)
             {
-                BeginConsentAndInitialization();
+                RetryConsentOnAndroid();
             }
 
             long nowTicks = DateTime.UtcNow.Ticks;
-
-            // Banner & Native Advanced are mutually exclusive by policy.
             if (_policy.CanShowBannerOnSurface(surface, nowTicks))
             {
-                HideNativeOverlay();
-                RefreshBannerForCurrentSurface(forceRecreate: false);
+                ShowBannerInternal();
             }
             else
             {
-                HideBanner();
+                HideBannerInternal();
             }
 
-            if (_policy.CanShowNativeOverlayOnSurface(surface, nowTicks))
-            {
-                HideBanner();
-                ShowNativeOverlayOnWinnerScreen();
-            }
-            else
-            {
-                HideNativeOverlay();
-            }
-
-            // When starting/entering a match, silently preload the post-match Interstitial in the background
-            // while keeping zero ads on screen during gameplay.
             if (surface == AdPlacementSurface.ActiveGameplay)
             {
                 WarmupInterstitial();
             }
         }
 
-        /// <summary>
-        /// Proactively preloads AdMob + Unity Ads fallback Interstitials in the background when a match begins
-        /// so post-match BACK TO LOBBY / PLAY AGAIN transitions feel instant with zero wait.
-        /// </summary>
         public void WarmupInterstitial()
         {
             if (_policy == null || _config == null || !_config.AdsEnabled || !_config.InterstitialEnabled) return;
             if (!IsCurrentPlatformAllowed()) return;
             if (_policy.IsAnyAdFreeActive(DateTime.UtcNow.Ticks)) return;
 
-            if (_sdkInitialized && !IsInterstitialReadyInternal())
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
             {
-                LoadInterstitialAd();
+                using (var activity = GetCurrentActivity())
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                {
+                    if (activity != null)
+                    {
+                        bridge.CallStatic("preloadInterstitial", activity);
+                    }
+                }
             }
-
-            if (_unityFallback != null && _unityFallback.IsInitialized && !_unityFallback.IsInterstitialReady)
+            catch (Exception ex)
             {
-                _unityFallback.LoadInterstitial();
+                Debug.LogWarning($"[SnackAds] WarmupInterstitial skipped: {ex.Message}");
             }
+#endif
         }
 
         public void HideAllOverlaysImmediate()
         {
-            HideBanner();
-            HideNativeOverlay();
+            HideBannerInternal();
         }
 
         /// <summary>
         /// Player-initiated opt-in Rewarded Ad granting a 30-minute Ad-Free Time Pass.
-        /// Always validates Google Mobile Ads' verified reward callback before granting time.
+        /// Grants time ONLY after verified completion callback from AdMob or Unity Ads.
         /// </summary>
         public void ShowRewardedAdForAdFreePass(Action<bool> onCompleted = null)
         {
@@ -280,213 +254,138 @@ namespace SnackAndLadder.Monetization
                 return;
             }
 
-            bool adMobReady = IsAdMobRewardedReadyInternal();
-            bool unityReady = _unityFallback != null && _unityFallback.IsRewardedReady;
-            AdNetworkProvider provider = _policy.SelectNetworkProvider(adMobReady, unityReady);
-
-            if (provider == AdNetworkProvider.UnityAdsFallback)
+            if (_pendingRewardedCallback != null)
             {
-                ShowUnityFallbackRewarded(onCompleted);
-                return;
-            }
-
-#if SNACK_ADMOB_SDK
-            if (provider != AdNetworkProvider.AdMob || _rewardedAd == null || !_rewardedAd.CanShowAd())
-            {
-                UIManager.Instance?.ShowToast("Loading reward video — please try again in a moment!");
-                if (!_sdkInitialized && !_consentFlowStarted)
-                {
-                    BeginConsentAndInitialization();
-                }
-                LoadRewardedAd();
-                _unityFallback?.LoadRewarded();
                 onCompleted?.Invoke(false);
                 return;
             }
 
-            bool earnedReward = false;
-            bool callbackSent = false;
-            RewardedAd adToShow = _rewardedAd;
-            _rewardedAd = null;
-
-            HideAllOverlaysImmediate();
-            SetAudioDuckForAd(true);
-            _policy.SetFullScreenAdShowing(true, DateTime.UtcNow.Ticks);
-
-            void Finish(bool rewarded)
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!IsRewardedAdReady)
             {
-                if (callbackSent) return;
-                callbackSent = true;
-                SetAudioDuckForAd(false);
-                _policy.SetFullScreenAdShowing(false, DateTime.UtcNow.Ticks);
-                adToShow?.Destroy();
-                LoadRewardedAd();
-
-                CompleteRewardedOutcome(rewarded, "admob", onCompleted);
+                UIManager.Instance?.ShowToast("Loading reward video — please try again in a moment!");
+                if (!_canRequestAds) RetryConsentOnAndroid();
+                PreloadRewardedOnAndroid();
+                onCompleted?.Invoke(false);
+                return;
             }
 
-            adToShow.OnAdFullScreenContentClosed += () => EnqueueMainThread(() => Finish(earnedReward));
-            adToShow.OnAdFullScreenContentFailed += err => EnqueueMainThread(() =>
+            try
             {
-                Debug.LogWarning($"[AdMobManager] Rewarded ad failed to show: {err}");
-                if (!callbackSent && _unityFallback != null && _unityFallback.IsRewardedReady)
+                using (var activity = GetCurrentActivity())
+                using (var bridge = new AndroidJavaClass(BridgeClass))
                 {
-                    callbackSent = true;
-                    SetAudioDuckForAd(false);
-                    _policy.SetFullScreenAdShowing(false, DateTime.UtcNow.Ticks);
-                    adToShow?.Destroy();
-                    LoadRewardedAd();
-                    ShowUnityFallbackRewarded(onCompleted);
-                    return;
-                }
-                Finish(false);
-            });
+                    if (activity == null)
+                    {
+                        onCompleted?.Invoke(false);
+                        return;
+                    }
 
-            adToShow.Show(_ =>
+                    _pendingRewardedCallback = onCompleted;
+                    _rewardedShowConfirmed = false;
+                    _rewardedWatchdogDeadline = Time.realtimeSinceStartup + 10.0f;
+                    HideAllOverlaysImmediate();
+                    SetAudioDuckForAd(true);
+                    _policy.SetFullScreenAdShowing(true, DateTime.UtcNow.Ticks);
+                    bridge.CallStatic("showRewarded", activity);
+                }
+            }
+            catch (Exception ex)
             {
-                earnedReward = true;
-            });
+                Debug.LogWarning($"[SnackAds] ShowRewarded exception: {ex.Message}");
+                FinishPendingRewarded(earned: false, network: "exception");
+            }
 #else
-            UIManager.Instance?.ShowToast("Reward video is ready after installing the AdMob SDK in Unity.");
+            UIManager.Instance?.ShowToast("Reward video plays on Android mobile devices.");
             onCompleted?.Invoke(false);
 #endif
         }
 
-        private bool IsAdMobRewardedReadyInternal()
-        {
-#if SNACK_ADMOB_SDK
-            return _sdkInitialized && _rewardedAd != null && _rewardedAd.CanShowAd();
-#else
-            return false;
-#endif
-        }
-
-        private void ShowUnityFallbackRewarded(Action<bool> onCompleted)
-        {
-            if (_unityFallback == null || !_unityFallback.IsRewardedReady)
-            {
-                UIManager.Instance?.ShowToast("Loading reward video — please try again in a moment!");
-                _unityFallback?.LoadRewarded();
-                onCompleted?.Invoke(false);
-                return;
-            }
-
-            HideAllOverlaysImmediate();
-            SetAudioDuckForAd(true);
-            _policy.SetFullScreenAdShowing(true, DateTime.UtcNow.Ticks);
-
-            bool started = _unityFallback.TryShowRewarded(earned =>
-            {
-                SetAudioDuckForAd(false);
-                _policy.SetFullScreenAdShowing(false, DateTime.UtcNow.Ticks);
-                CompleteRewardedOutcome(earned, "unity_ads_fallback", onCompleted);
-            });
-
-            if (!started)
-            {
-                SetAudioDuckForAd(false);
-                _policy.SetFullScreenAdShowing(false, DateTime.UtcNow.Ticks);
-                RefreshSurfaceVisuals();
-                onCompleted?.Invoke(false);
-            }
-        }
-
-        private void CompleteRewardedOutcome(bool rewarded, string network, Action<bool> onCompleted)
-        {
-            if (rewarded)
-            {
-                _policy.GrantRewardedAdFreeTimePass(DateTime.UtcNow.Ticks);
-                PersistAdFreeState();
-                HideAllOverlaysImmediate();
-                OnAdFreeStateChanged?.Invoke();
-                int mins = _policy.GetRemainingAdFreeMinutes(DateTime.UtcNow.Ticks);
-                AnalyticsManager.Instance?.TrackAdImpression("rewarded", network);
-                AnalyticsManager.Instance?.TrackRewardedAdFreeEarned(mins, network);
-                UIManager.Instance?.ShowToast($"Ad-Free Pass active for {mins} minutes!");
-            }
-            else
-            {
-                RefreshSurfaceVisuals();
-            }
-
-            onCompleted?.Invoke(rewarded);
-        }
-
         /// <summary>
-        /// Evaluates and executes policy-safe post-match transition ads (Interstitial or optional
-        /// Rewarded Interstitial with mandatory opt-out intro dialog). Guarantees onContinue ALWAYS runs.
+        /// Evaluates and executes policy-safe post-match Interstitial ads on MAIN LOBBY / PLAY AGAIN.
+        /// Guarantees onContinue ALWAYS runs cleanly.
         /// </summary>
         public void HandlePostMatchExit(bool isQuickRematch, Action onContinue)
         {
             HideAllOverlaysImmediate();
 
-            bool anySdkReady = _sdkInitialized || (_unityFallback != null && _unityFallback.IsInitialized);
-            if (_policy == null || !anySdkReady || !IsCurrentPlatformAllowed())
+            if (_policy == null || !IsCurrentPlatformAllowed())
             {
                 onContinue?.Invoke();
                 return;
             }
 
-            long nowTicks = DateTime.UtcNow.Ticks;
-            bool adMobInterstitialReady = IsInterstitialReadyInternal();
-            bool unityInterstitialReady = _unityFallback != null && _unityFallback.IsInterstitialReady;
-            bool interstitialReady = adMobInterstitialReady || unityInterstitialReady;
-            bool riReady = IsRewardedInterstitialReadyInternal();
+#if UNITY_ANDROID && !UNITY_EDITOR
+            bool bridgeReady = _sdkInitialized || QueryBridgeBool("isInitialized");
+            if (!bridgeReady)
+            {
+                onContinue?.Invoke();
+                return;
+            }
 
+            bool interstitialReady = _interstitialReady || QueryBridgeBool("isInterstitialReady");
+            long nowTicks = DateTime.UtcNow.Ticks;
             PostMatchAdAction decision = _policy.EvaluatePostMatchTransition(
-                nowTicks, isQuickRematch, interstitialReady, riReady);
+                nowTicks, isQuickRematch, interstitialReady, rewardedInterstitialReady: false);
             PersistAdFreeState();
 
-            switch (decision)
+            if (decision == PostMatchAdAction.ShowInterstitial && _pendingInterstitialContinue == null)
             {
-                case PostMatchAdAction.ShowInterstitial:
-                    ShowInterstitialInternal(onContinue);
-                    break;
-
-                case PostMatchAdAction.OfferRewardedInterstitial:
-                    ShowRewardedInterstitialWithIntro(onContinue);
-                    break;
-
-                default:
-                    // Preload for future transitions if empty
-                    if (!adMobInterstitialReady) LoadInterstitialAd();
-                    if (!unityInterstitialReady) _unityFallback?.LoadInterstitial();
-                    if (!riReady) LoadRewardedInterstitialAd();
-                    onContinue?.Invoke();
-                    break;
+                try
+                {
+                    using (var activity = GetCurrentActivity())
+                    using (var bridge = new AndroidJavaClass(BridgeClass))
+                    {
+                        if (activity != null)
+                        {
+                            _pendingInterstitialContinue = onContinue;
+                            _interstitialShowConfirmed = false;
+                            _interstitialWatchdogDeadline = Time.realtimeSinceStartup + 4.5f;
+                            SetAudioDuckForAd(true);
+                            _policy.SetFullScreenAdShowing(true, nowTicks);
+                            bridge.CallStatic("showInterstitial", activity);
+                            return;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[SnackAds] ShowInterstitial exception: {ex.Message}");
+                    FinishPendingInterstitial(wasShown: false, network: "exception");
+                    return;
+                }
             }
+
+            if (!interstitialReady)
+            {
+                WarmupInterstitial();
+            }
+#endif
+            onContinue?.Invoke();
         }
 
-        /// <summary>
-        /// Opens Google UMP Privacy Options form when required by region (EEA/UK/US states),
-        /// or opens the published Privacy Policy URL otherwise so players always have clear privacy control.
-        /// </summary>
         public void ShowPrivacyOptionsOrPolicy()
         {
-#if SNACK_ADMOB_SDK
+#if UNITY_ANDROID && !UNITY_EDITOR
             if (IsPrivacyOptionsRequired)
             {
-                SetSurface(AdPlacementSurface.ModalOrPrivacy);
-                ConsentForm.ShowPrivacyOptionsForm(formError => EnqueueMainThread(() =>
+                try
                 {
-                    if (formError != null)
+                    SetSurface(AdPlacementSurface.ModalOrPrivacy);
+                    using (var activity = GetCurrentActivity())
+                    using (var bridge = new AndroidJavaClass(BridgeClass))
                     {
-                        Debug.LogWarning($"[AdMobManager] Privacy options form error: {formError.Message}");
-                        OpenPrivacyPolicyUrl();
-                        return;
+                        if (activity != null)
+                        {
+                            bridge.CallStatic("showPrivacyOptionsForm", activity);
+                            return;
+                        }
                     }
-
-                    bool canRequest = ConsentInformation.CanRequestAds();
-                    _unityFallback?.ApplyConsentMetaData(canRequest);
-                    AnalyticsManager.Instance?.ApplyConsent(canRequest, canRequest, canRequest);
-                    if (canRequest && !_sdkInitialized)
-                    {
-                        InitializeMobileAdsSdk();
-                    }
-                    OnPrivacyOptionsAvailabilityChanged?.Invoke();
-                    UIManager.Instance?.ShowToast("Privacy preferences updated.");
-                }));
-                return;
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[SnackAds] ShowPrivacyOptionsForm exception: {ex.Message}");
+                }
             }
 #endif
             OpenPrivacyPolicyUrl();
@@ -498,6 +397,350 @@ namespace SnackAndLadder.Monetization
                 ? _config.PrivacyPolicyUrl
                 : "https://emperorsmartsolutions.com/Snake/privacy.html";
             Application.OpenURL(url);
+        }
+
+        // ==================== [Preserve] PUBLIC UNITYSENDMESSAGE CALLBACKS FROM SnackAdsBridge.java ====================
+
+        [Serializable]
+        private struct ConsentPayload { public bool canRequestAds; public bool privacyOptionsRequired; }
+
+        [Serializable]
+        private struct ReadyPayload { public string status; public string details; }
+
+        [Serializable]
+        private struct BannerPayload { public bool visible; public string network; }
+
+        [Serializable]
+        private struct ReadyNetPayload { public bool ready; public string network; }
+
+        [Serializable]
+        private struct InterstitialResultPayload { public string phase; public string network; public string reason; }
+
+        [Serializable]
+        private struct RewardStartedPayload { public string network; }
+
+        [Serializable]
+        private struct RewardResultPayload { public bool earned; public string network; public string reason; }
+
+        [Preserve]
+        public void OnSnackConsentResolved(string json)
+        {
+            ConsentPayload payload = ParseJson<ConsentPayload>(json);
+            _canRequestAds = payload.canRequestAds;
+            _privacyOptionsRequired = payload.privacyOptionsRequired;
+
+            AnalyticsManager.Instance?.ApplyConsent(_canRequestAds, _canRequestAds, _canRequestAds);
+            OnPrivacyOptionsAvailabilityChanged?.Invoke();
+
+            if (_canRequestAds && _policy != null)
+            {
+                SetSurface(_policy.CurrentSurface);
+            }
+            RefreshDebugDiagText();
+        }
+
+        [Preserve]
+        public void OnSnackAdsSdkReady(string json)
+        {
+            ReadyPayload payload = ParseJson<ReadyPayload>(json);
+            _sdkInitialized = true;
+            Debug.Log($"[SnackAds] Native SDK ready: {payload.status} ({payload.details})");
+            if (_policy != null)
+            {
+                SetSurface(_policy.CurrentSurface);
+            }
+            RefreshDebugDiagText();
+        }
+
+        [Preserve]
+        public void OnSnackBannerState(string json)
+        {
+            BannerPayload payload = ParseJson<BannerPayload>(json);
+            _bannerVisible = payload.visible;
+            if (payload.visible && !string.IsNullOrEmpty(payload.network))
+            {
+                AnalyticsManager.Instance?.TrackAdImpression("banner", payload.network);
+            }
+            RefreshDebugDiagText();
+        }
+
+        [Preserve]
+        public void OnSnackInterstitialState(string json)
+        {
+            ReadyNetPayload payload = ParseJson<ReadyNetPayload>(json);
+            _interstitialReady = payload.ready;
+            RefreshDebugDiagText();
+        }
+
+        [Preserve]
+        public void OnSnackInterstitialResult(string json)
+        {
+            InterstitialResultPayload payload = ParseJson<InterstitialResultPayload>(json);
+            string phase = payload.phase ?? string.Empty;
+            string network = string.IsNullOrEmpty(payload.network) ? "admob" : payload.network;
+
+            if (string.Equals(phase, "shown", StringComparison.OrdinalIgnoreCase))
+            {
+                _interstitialShowConfirmed = true;
+                _interstitialWatchdogDeadline = -1f;
+                _interstitialReady = false;
+                return;
+            }
+
+            bool wasShown = string.Equals(phase, "closed", StringComparison.OrdinalIgnoreCase);
+            FinishPendingInterstitial(wasShown, network);
+        }
+
+        [Preserve]
+        public void OnSnackRewardedState(string json)
+        {
+            ReadyNetPayload payload = ParseJson<ReadyNetPayload>(json);
+            _rewardedReady = payload.ready;
+            RefreshDebugDiagText();
+        }
+
+        [Preserve]
+        public void OnSnackRewardedStarted(string json)
+        {
+            _rewardedShowConfirmed = true;
+            _rewardedWatchdogDeadline = -1f;
+            _rewardedReady = false;
+            RefreshDebugDiagText();
+        }
+
+        [Preserve]
+        public void OnSnackRewardedResult(string json)
+        {
+            RewardResultPayload payload = ParseJson<RewardResultPayload>(json);
+            string network = string.IsNullOrEmpty(payload.network) ? "admob" : payload.network;
+            FinishPendingRewarded(payload.earned, network);
+        }
+
+        [Preserve]
+        public void OnSnackAdDiagnostic(string summary)
+        {
+            if (!string.IsNullOrEmpty(summary))
+            {
+                _latestDiagnostics = summary;
+                RefreshDebugDiagText();
+            }
+        }
+
+        // ==================== INTERNAL HELPERS ====================
+
+        private void FinishPendingInterstitial(bool wasShown, string network)
+        {
+            _interstitialShowConfirmed = false;
+            _interstitialWatchdogDeadline = -1f;
+            SetAudioDuckForAd(false);
+
+            long now = DateTime.UtcNow.Ticks;
+            _policy?.SetFullScreenAdShowing(false, now);
+            if (wasShown)
+            {
+                _policy?.RecordInterstitialShown(now);
+                AnalyticsManager.Instance?.TrackAdImpression("interstitial", network);
+            }
+
+            Action cont = _pendingInterstitialContinue;
+            _pendingInterstitialContinue = null;
+            RefreshDebugDiagText();
+            cont?.Invoke();
+        }
+
+        private void FinishPendingRewarded(bool earned, string network)
+        {
+            _rewardedShowConfirmed = false;
+            _rewardedWatchdogDeadline = -1f;
+            SetAudioDuckForAd(false);
+
+            long now = DateTime.UtcNow.Ticks;
+            _policy?.SetFullScreenAdShowing(false, now);
+
+            if (earned && _policy != null)
+            {
+                _policy.GrantRewardedAdFreeTimePass(now);
+                PersistAdFreeState();
+                HideAllOverlaysImmediate();
+                OnAdFreeStateChanged?.Invoke();
+                int mins = _policy.GetRemainingAdFreeMinutes(now);
+                AnalyticsManager.Instance?.TrackAdImpression("rewarded", network);
+                AnalyticsManager.Instance?.TrackRewardedAdFreeEarned(mins, network);
+                UIManager.Instance?.ShowToast($"Ad-Free Pass active for {mins} minutes!");
+            }
+            else if (_policy != null)
+            {
+                SetSurface(_policy.CurrentSurface);
+            }
+
+            Action<bool> cb = _pendingRewardedCallback;
+            _pendingRewardedCallback = null;
+            RefreshDebugDiagText();
+            cb?.Invoke(earned);
+        }
+
+        private void InitializeNativeAdsBridge()
+        {
+            if (!IsCurrentPlatformAllowed()) return;
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            bool useTestMode = Debug.isDebugBuild || (_config != null && _config.ForceTestAds);
+            string bannerId = ResolveUnitId(AdFormatType.Banner);
+            string interId = ResolveUnitId(AdFormatType.Interstitial);
+            string rewId = ResolveUnitId(AdFormatType.Rewarded);
+
+            string unityGameId = _config.UnityAdsFallbackEnabled ? (_config.UnityAdsAndroidGameId ?? string.Empty).Trim() : string.Empty;
+            string uBanPri = _config.ResolveUnityFallbackPlacementId(AdFormatType.Banner, AdPlatformTarget.Android);
+            string uBanSec = _config.ResolveUnitySecondaryPlacementId(AdFormatType.Banner, AdPlatformTarget.Android);
+            string uIntPri = _config.ResolveUnityFallbackPlacementId(AdFormatType.Interstitial, AdPlatformTarget.Android);
+            string uIntSec = _config.ResolveUnitySecondaryPlacementId(AdFormatType.Interstitial, AdPlatformTarget.Android);
+            string uRewPri = _config.ResolveUnityFallbackPlacementId(AdFormatType.Rewarded, AdPlatformTarget.Android);
+            string uRewSec = _config.ResolveUnitySecondaryPlacementId(AdFormatType.Rewarded, AdPlatformTarget.Android);
+
+            try
+            {
+                using (var activity = GetCurrentActivity())
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                {
+                    if (activity == null)
+                    {
+                        Debug.LogWarning("[SnackAds] Current Android activity was null during InitializeNativeAdsBridge.");
+                        return;
+                    }
+
+                    bridge.CallStatic(
+                        "initializeWithConsent",
+                        activity,
+                        gameObject.name,
+                        bannerId,
+                        interId,
+                        rewId,
+                        unityGameId,
+                        uBanPri,
+                        uBanSec,
+                        uIntPri,
+                        uIntSec,
+                        uRewPri,
+                        uRewSec,
+                        _config.MaxAdContentRating ?? "T",
+                        _config.TagForChildDirectedTreatment,
+                        _config.TagForUnderAgeOfConsent,
+                        useTestMode);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SnackAds] SnackAdsBridge.initializeWithConsent failed: {ex.Message}");
+                _latestDiagnostics = $"Bridge error: {ex.Message}";
+                RefreshDebugDiagText();
+            }
+#else
+            _latestDiagnostics = "Editor / Non-Android (Mobile bridge inactive)";
+            RefreshDebugDiagText();
+#endif
+        }
+
+        private void ShowBannerInternal()
+        {
+            if (!IsCurrentPlatformAllowed()) return;
+            _lastBannerLandscape = Screen.width > Screen.height;
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var activity = GetCurrentActivity())
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                {
+                    if (activity != null)
+                    {
+                        bridge.CallStatic("setBannerVisible", activity, true);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SnackAds] ShowBanner error: {ex.Message}");
+            }
+#endif
+        }
+
+        private void HideBannerInternal()
+        {
+            _bannerVisible = false;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var activity = GetCurrentActivity())
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                {
+                    if (activity != null)
+                    {
+                        bridge.CallStatic("setBannerVisible", activity, false);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SnackAds] HideBanner error: {ex.Message}");
+            }
+#endif
+        }
+
+        private void RefreshBannerOrientationOnAndroid()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var activity = GetCurrentActivity())
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                {
+                    if (activity != null)
+                    {
+                        bridge.CallStatic("refreshBannerForOrientation", activity);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SnackAds] RefreshBannerOrientation error: {ex.Message}");
+            }
+#endif
+        }
+
+        private void RetryConsentOnAndroid()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var activity = GetCurrentActivity())
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                {
+                    if (activity != null)
+                    {
+                        bridge.CallStatic("retryConsentIfNeeded", activity);
+                    }
+                }
+            }
+            catch { }
+#endif
+        }
+
+        private void PreloadRewardedOnAndroid()
+        {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                using (var activity = GetCurrentActivity())
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                {
+                    if (activity != null)
+                    {
+                        bridge.CallStatic("preloadRewarded", activity);
+                    }
+                }
+            }
+            catch { }
+#endif
         }
 
         private void LoadConfiguration()
@@ -560,836 +803,66 @@ namespace SnackAndLadder.Monetization
         private string ResolveUnitId(AdFormatType format)
         {
             if (_config == null) return string.Empty;
-            bool isEditor = Application.isEditor;
-            bool isDevBuild = Debug.isDebugBuild;
-            return _config.ResolveAdUnitId(format, GetCurrentPlatformTarget(), isEditor, isDevBuild);
+            return _config.ResolveAdUnitId(format, GetCurrentPlatformTarget(), Application.isEditor, Debug.isDebugBuild);
         }
 
-        private void BeginConsentAndInitialization()
+        private void BuildDebugDiagnosticsOverlay()
         {
-            if (_consentFlowStarted || !IsCurrentPlatformAllowed()) return;
-            _consentFlowStarted = true;
-            _umpRetryPending = false;
+            var canvasGo = new GameObject("DebugAdsQaCanvas");
+            canvasGo.transform.SetParent(transform, false);
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 1000;
 
-#if SNACK_ADMOB_SDK
-            var requestParams = new ConsentRequestParameters
-            {
-                TagForUnderAgeOfConsent = _config.TagForUnderAgeOfConsent
-            };
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1080f, 1920f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
-            Debug.Log($"[SnackAds] Requesting Google UMP consent (testAds={Application.isEditor || Debug.isDebugBuild || _config.ForceTestAds}).");
+            var pillGo = new GameObject("AdsQaPill", typeof(RectTransform), typeof(Image));
+            pillGo.transform.SetParent(canvasGo.transform, false);
+            var rt = pillGo.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.02f, 0.962f);
+            rt.anchorMax = new Vector2(0.98f, 0.994f);
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            var bg = pillGo.GetComponent<Image>();
+            bg.color = new Color(0.08f, 0.08f, 0.12f, 0.78f);
+            bg.raycastTarget = false;
 
-            ConsentInformation.Update(requestParams, updateError => EnqueueMainThread(() =>
-            {
-                if (updateError != null)
-                {
-                    Debug.LogWarning($"[SnackAds] UMP consent update error ({updateError.ErrorCode}): {updateError.Message}");
-                    // If consent was already obtained in a prior session, CanRequestAds() remains true.
-                    if (ConsentInformation.CanRequestAds())
-                    {
-                        _umpRetryAttempt = 0;
-                        AnalyticsManager.Instance?.ApplyConsent(true, true, true);
-                        InitializeMobileAdsSdk();
-                    }
-                    else
-                    {
-                        // Retry automatically with exponential backoff instead of staying dead for the session.
-                        AnalyticsManager.Instance?.ApplyConsent(false, false, false);
-                        _consentFlowStarted = false;
-                        ScheduleUmpConsentRetry();
-                    }
-                    OnPrivacyOptionsAvailabilityChanged?.Invoke();
-                    return;
-                }
-
-                _umpRetryAttempt = 0;
-                ConsentForm.LoadAndShowConsentFormIfRequired(formError => EnqueueMainThread(() =>
-                {
-                    if (formError != null)
-                    {
-                        Debug.LogWarning($"[SnackAds] UMP consent form error ({formError.ErrorCode}): {formError.Message}");
-                    }
-
-                    OnPrivacyOptionsAvailabilityChanged?.Invoke();
-
-                    if (ConsentInformation.CanRequestAds())
-                    {
-                        Debug.Log("[SnackAds] UMP consent resolved: CanRequestAds=true -> initializing AdMob + Unity Ads fallback.");
-                        AnalyticsManager.Instance?.ApplyConsent(true, true, true);
-                        InitializeMobileAdsSdk();
-                    }
-                    else
-                    {
-                        Debug.LogWarning("[SnackAds] UMP consent resolved: CanRequestAds=false; ad requests remain paused.");
-                        AnalyticsManager.Instance?.ApplyConsent(false, false, false);
-                    }
-                }));
-            }));
-#endif
+            var txtGo = new GameObject("AdsQaText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtGo.transform.SetParent(pillGo.transform, false);
+            var trt = txtGo.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(12f, 2f);
+            trt.offsetMax = new Vector2(-12f, -2f);
+            _debugDiagLabel = txtGo.GetComponent<TextMeshProUGUI>();
+            _debugDiagLabel.fontSize = 18f;
+            _debugDiagLabel.enableAutoSizing = true;
+            _debugDiagLabel.fontSizeMin = 11f;
+            _debugDiagLabel.fontSizeMax = 19f;
+            _debugDiagLabel.alignment = TextAlignmentOptions.Center;
+            _debugDiagLabel.color = new Color(0.65f, 1f, 0.72f, 1f);
+            _debugDiagLabel.raycastTarget = false;
+            RefreshDebugDiagText();
         }
 
-        private void ScheduleUmpConsentRetry()
+        private void RefreshDebugDiagText()
         {
-            if (_umpRetryPending || _sdkInitialized || _umpRetryAttempt >= 4) return;
-            _umpRetryPending = true;
-            _umpRetryAttempt++;
-            float delaySeconds = Mathf.Min(60f, 5f * Mathf.Pow(2f, _umpRetryAttempt - 1));
-            Debug.Log($"[SnackAds] Scheduling UMP consent retry #{_umpRetryAttempt} in {delaySeconds:F0}s.");
-            StartCoroutine(RetryAfterDelay(delaySeconds, () =>
+            if (_debugDiagLabel == null) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
             {
-                _umpRetryPending = false;
-                if (!_sdkInitialized && !_consentFlowStarted)
+                using (var bridge = new AndroidJavaClass(BridgeClass))
                 {
-                    BeginConsentAndInitialization();
-                }
-            }));
-        }
-
-        private void InitializeMobileAdsSdk()
-        {
-            // Forward Google UMP consent to Unity Ads (both Mediation Adapter and Direct Fallback) & GA4 BEFORE MobileAds.Initialize!
-            bool useUnityTestMode = Application.isEditor || Debug.isDebugBuild || (_config != null && _config.ForceTestAds);
-            AnalyticsManager.Instance?.ApplyConsent(true, true, true);
-            _unityFallback?.ApplyConsentMetaData(consented: true);
-            _unityFallback?.Initialize(_config, useUnityTestMode);
-
-#if SNACK_ADMOB_SDK
-            if (_sdkInitialized || _isInitializingSdk || !IsCurrentPlatformAllowed()) return;
-            _isInitializingSdk = true;
-
-            Debug.Log($"[SnackAds] Initializing Google Mobile Ads (mode={(useUnityTestMode ? "TEST_ADS" : "LIVE")}, " +
-                      $"banner={ResolveUnitId(AdFormatType.Banner)}, " +
-                      $"interstitial={ResolveUnitId(AdFormatType.Interstitial)}, " +
-                      $"rewarded={ResolveUnitId(AdFormatType.Rewarded)}).");
-
-            MobileAds.SetiOSAppPauseOnBackground(true);
-
-            var reqConfig = new RequestConfiguration
-            {
-                MaxAdContentRating = ParseContentRating(_config.MaxAdContentRating),
-                AgeRestrictedTreatment = _config.TagForChildDirectedTreatment
-                    ? AgeRestrictedTreatment.Child
-                    : (_config.TagForUnderAgeOfConsent
-                        ? AgeRestrictedTreatment.Teen
-                        : AgeRestrictedTreatment.Unspecified)
-            };
-            MobileAds.SetRequestConfiguration(reqConfig);
-
-            MobileAds.Initialize(initStatus => EnqueueMainThread(() =>
-            {
-                _isInitializingSdk = false;
-                _sdkInitialized = true;
-
-                if (initStatus != null)
-                {
-                    var adapterMap = initStatus.getAdapterStatusMap();
-                    if (adapterMap != null)
-                    {
-                        foreach (var kv in adapterMap)
-                        {
-                            AdapterStatus st = kv.Value;
-                            Debug.Log($"[SnackAds] Mediation adapter {kv.Key} -> {st.InitializationState} ({st.Description}, {st.Latency}ms)");
-                        }
-                    }
-                }
-
-                PreloadAllFormats();
-                RefreshSurfaceVisuals();
-            }));
-#endif
-        }
-
-        private void PreloadAllFormats()
-        {
-            LoadInterstitialAd();
-            LoadRewardedAd();
-            LoadRewardedInterstitialAd();
-            LoadNativeOverlayAd();
-            LoadAppOpenAd();
-        }
-
-        private void RefreshSurfaceVisuals()
-        {
-            if (_policy == null) return;
-            SetSurface(_policy.CurrentSurface);
-        }
-
-        // --- 1. ADAPTIVE ANCHORED BANNER (WITH AUTOMATIC UNITY ADS FALLBACK) ---
-        private void RefreshBannerForCurrentSurface(bool forceRecreate)
-        {
-            if (!IsCurrentPlatformAllowed()) return;
-
-#if SNACK_ADMOB_SDK
-            if (!_sdkInitialized)
-            {
-                if (_unityFallback != null && _unityFallback.IsInitialized)
-                {
-                    _unityFallback.ShowBanner();
-                }
-                return;
-            }
-            string unitId = ResolveUnitId(AdFormatType.Banner);
-            if (string.IsNullOrEmpty(unitId))
-            {
-                _unityFallback?.ShowBanner();
-                return;
-            }
-
-            if (forceRecreate)
-            {
-                DestroyBanner();
-            }
-
-            if (_bannerView == null || _bannerView.IsDestroyed)
-            {
-                _lastBannerLandscape = Screen.width > Screen.height;
-                AdSize adaptiveSize = AdSize.GetCurrentOrientationAnchoredAdaptiveBannerAdSizeWithWidth(AdSize.FullWidth);
-                _bannerView = new BannerView(unitId, adaptiveSize, AdPosition.Bottom);
-                _bannerLoaded = false;
-
-                _bannerView.OnBannerAdLoaded += () => EnqueueMainThread(() =>
-                {
-                    _bannerRetryAttempt = 0;
-                    _bannerRetryPending = false;
-                    _bannerLoaded = true;
-                    string adapter = _bannerView?.GetResponseInfo()?.GetMediationAdapterClassName() ?? "admob";
-                    Debug.Log($"[SnackAds] AdMob Banner loaded (adapter={adapter}).");
-
-                    if (_policy != null && _policy.CanShowBannerOnSurface(_policy.CurrentSurface, DateTime.UtcNow.Ticks))
-                    {
-                        _unityFallback?.HideBanner();
-                        _bannerView?.Show();
-                        _bannerVisible = true;
-                    }
-                    else
-                    {
-                        _bannerView?.Hide();
-                        _bannerVisible = false;
-                    }
-                });
-
-                _bannerView.OnBannerAdLoadFailed += err => EnqueueMainThread(() =>
-                {
-                    _bannerLoaded = false;
-                    _bannerVisible = false;
-                    Debug.LogWarning($"[SnackAds] AdMob Banner failed (code={err?.GetCode()}, msg={err?.GetMessage()}); falling back to Unity Ads & scheduling retry.");
-                    if (_policy != null && _policy.CanShowBannerOnSurface(_policy.CurrentSurface, DateTime.UtcNow.Ticks))
-                    {
-                        _unityFallback?.ShowBanner();
-                        ScheduleBannerRetry();
-                    }
-                });
-
-                _bannerView.LoadAd(new AdRequest());
-            }
-            else if (_bannerLoaded)
-            {
-                _unityFallback?.HideBanner();
-                _bannerView.Show();
-                _bannerVisible = true;
-            }
-            else
-            {
-                // AdMob banner previously failed or is still warming up — show Unity Ads fallback AND retry AdMob cleanly
-                _unityFallback?.ShowBanner();
-                if (!_bannerRetryPending)
-                {
-                    ScheduleBannerRetry();
+                    string live = bridge.CallStatic<string>("getDiagnosticsSummary");
+                    if (!string.IsNullOrEmpty(live)) _latestDiagnostics = live;
                 }
             }
-#else
-            _unityFallback?.ShowBanner();
+            catch { }
 #endif
-        }
-
-#if SNACK_ADMOB_SDK
-        private void ScheduleBannerRetry()
-        {
-            if (_bannerRetryPending || !_sdkInitialized) return;
-            _bannerRetryPending = true;
-            _bannerRetryAttempt = Math.Min(_bannerRetryAttempt + 1, 5);
-            float delaySeconds = Mathf.Min(60f, 5f * Mathf.Pow(2f, _bannerRetryAttempt - 1));
-            StartCoroutine(RetryAfterDelay(delaySeconds, () =>
-            {
-                _bannerRetryPending = false;
-                if (!_sdkInitialized || _policy == null) return;
-                if (!_policy.CanShowBannerOnSurface(_policy.CurrentSurface, DateTime.UtcNow.Ticks)) return;
-                if (_bannerLoaded) return;
-
-                if (_bannerView != null && !_bannerView.IsDestroyed)
-                {
-                    Debug.Log($"[SnackAds] Retrying AdMob Banner load (attempt #{_bannerRetryAttempt})...");
-                    _bannerView.LoadAd(new AdRequest());
-                }
-                else
-                {
-                    RefreshBannerForCurrentSurface(forceRecreate: true);
-                }
-            }));
-        }
-#endif
-
-        private void HideBanner()
-        {
-#if SNACK_ADMOB_SDK
-            if (_bannerView != null && _bannerVisible)
-            {
-                _bannerView.Hide();
-            }
-#endif
-            _unityFallback?.HideBanner();
-            _bannerVisible = false;
-        }
-
-        private void DestroyBanner()
-        {
-#if SNACK_ADMOB_SDK
-            if (_bannerView != null)
-            {
-                _bannerView.Destroy();
-                _bannerView = null;
-            }
-            _bannerLoaded = false;
-#endif
-            _bannerVisible = false;
-        }
-
-        // --- 2. INTERSTITIAL ---
-        private bool IsInterstitialReadyInternal()
-        {
-#if SNACK_ADMOB_SDK
-            return _interstitialAd != null && _interstitialAd.CanShowAd();
-#else
-            return false;
-#endif
-        }
-
-        private void LoadInterstitialAd()
-        {
-#if SNACK_ADMOB_SDK
-            if (!_sdkInitialized || !IsCurrentPlatformAllowed()) return;
-            string unitId = ResolveUnitId(AdFormatType.Interstitial);
-            if (string.IsNullOrEmpty(unitId)) return;
-
-            DestroyInterstitial();
-            InterstitialAd.Load(unitId, new AdRequest(), (InterstitialAd ad, LoadAdError error) => EnqueueMainThread(() =>
-            {
-                if (error != null || ad == null)
-                {
-                    Debug.LogWarning($"[SnackAds] AdMob Interstitial load failed (code={error?.GetCode()}, msg={error?.GetMessage()}).");
-                    ScheduleRetry(ref _interstitialRetryAttempt, LoadInterstitialAd);
-                    return;
-                }
-                _interstitialRetryAttempt = 0;
-                _interstitialAd = ad;
-                Debug.Log($"[SnackAds] AdMob Interstitial loaded (adapter={ad.GetResponseInfo()?.GetMediationAdapterClassName() ?? "admob"}).");
-            }));
-#endif
-        }
-
-        private void ShowInterstitialInternal(Action onContinue)
-        {
-            bool adMobReady = IsInterstitialReadyInternal();
-            bool unityReady = _unityFallback != null && _unityFallback.IsInterstitialReady;
-            AdNetworkProvider provider = _policy.SelectNetworkProvider(adMobReady, unityReady);
-
-            if (provider == AdNetworkProvider.UnityAdsFallback)
-            {
-                ShowUnityFallbackInterstitial(onContinue);
-                return;
-            }
-
-#if SNACK_ADMOB_SDK
-            if (provider != AdNetworkProvider.AdMob || _interstitialAd == null || !_interstitialAd.CanShowAd())
-            {
-                LoadInterstitialAd();
-                _unityFallback?.LoadInterstitial();
-                onContinue?.Invoke();
-                return;
-            }
-
-            InterstitialAd adToShow = _interstitialAd;
-            _interstitialAd = null;
-            bool finished = false;
-
-            SetAudioDuckForAd(true);
-            _policy.SetFullScreenAdShowing(true, DateTime.UtcNow.Ticks);
-
-            void Complete(bool wasShown)
-            {
-                if (finished) return;
-                finished = true;
-                SetAudioDuckForAd(false);
-                long now = DateTime.UtcNow.Ticks;
-                _policy.SetFullScreenAdShowing(false, now);
-                if (wasShown)
-                {
-                    _policy.RecordInterstitialShown(now);
-                    AnalyticsManager.Instance?.TrackAdImpression("interstitial", "admob");
-                }
-                adToShow?.Destroy();
-                LoadInterstitialAd();
-                onContinue?.Invoke();
-            }
-
-            adToShow.OnAdFullScreenContentClosed += () => EnqueueMainThread(() => Complete(true));
-            adToShow.OnAdFullScreenContentFailed += err => EnqueueMainThread(() =>
-            {
-                Debug.LogWarning($"[AdMobManager] Interstitial show failed ({err}); checking Unity Ads fallback.");
-                if (!finished && _unityFallback != null && _unityFallback.IsInterstitialReady)
-                {
-                    finished = true;
-                    SetAudioDuckForAd(false);
-                    _policy.SetFullScreenAdShowing(false, DateTime.UtcNow.Ticks);
-                    adToShow?.Destroy();
-                    LoadInterstitialAd();
-                    ShowUnityFallbackInterstitial(onContinue);
-                    return;
-                }
-                Complete(false);
-            });
-
-            adToShow.Show();
-#else
-            onContinue?.Invoke();
-#endif
-        }
-
-        private void ShowUnityFallbackInterstitial(Action onContinue)
-        {
-            if (_unityFallback == null || !_unityFallback.IsInterstitialReady)
-            {
-                _unityFallback?.LoadInterstitial();
-                onContinue?.Invoke();
-                return;
-            }
-
-            SetAudioDuckForAd(true);
-            _policy.SetFullScreenAdShowing(true, DateTime.UtcNow.Ticks);
-
-            bool started = _unityFallback.TryShowInterstitial(wasShown =>
-            {
-                SetAudioDuckForAd(false);
-                long now = DateTime.UtcNow.Ticks;
-                _policy.SetFullScreenAdShowing(false, now);
-                if (wasShown)
-                {
-                    _policy.RecordInterstitialShown(now);
-                    AnalyticsManager.Instance?.TrackAdImpression("interstitial", "unity_ads_fallback");
-                }
-                LoadInterstitialAd();
-                onContinue?.Invoke();
-            });
-
-            if (!started)
-            {
-                SetAudioDuckForAd(false);
-                _policy.SetFullScreenAdShowing(false, DateTime.UtcNow.Ticks);
-                LoadInterstitialAd();
-                onContinue?.Invoke();
-            }
-        }
-
-        private void DestroyInterstitial()
-        {
-#if SNACK_ADMOB_SDK
-            if (_interstitialAd != null)
-            {
-                _interstitialAd.Destroy();
-                _interstitialAd = null;
-            }
-#endif
-        }
-
-        // --- 3. REWARDED INTERSTITIAL (WITH MANDATORY OPT-OUT INTRO MODAL) ---
-        private bool IsRewardedInterstitialReadyInternal()
-        {
-#if SNACK_ADMOB_SDK
-            return _rewardedInterstitialAd != null && _rewardedInterstitialAd.CanShowAd();
-#else
-            return false;
-#endif
-        }
-
-        private void LoadRewardedInterstitialAd()
-        {
-#if SNACK_ADMOB_SDK
-            if (!_sdkInitialized || !IsCurrentPlatformAllowed()) return;
-            string unitId = ResolveUnitId(AdFormatType.RewardedInterstitial);
-            if (string.IsNullOrEmpty(unitId)) return;
-
-            DestroyRewardedInterstitial();
-            RewardedInterstitialAd.Load(unitId, new AdRequest(), (RewardedInterstitialAd ad, LoadAdError error) => EnqueueMainThread(() =>
-            {
-                if (error != null || ad == null)
-                {
-                    Debug.LogWarning($"[AdMobManager] Rewarded Interstitial load failed: {error}");
-                    ScheduleRetry(ref _rewardedInterstitialRetryAttempt, LoadRewardedInterstitialAd);
-                    return;
-                }
-                _rewardedInterstitialRetryAttempt = 0;
-                _rewardedInterstitialAd = ad;
-            }));
-#endif
-        }
-
-        private void ShowRewardedInterstitialWithIntro(Action onContinue)
-        {
-#if SNACK_ADMOB_SDK
-            if (_rewardedInterstitialAd == null || !_rewardedInterstitialAd.CanShowAd() || _introModal == null)
-            {
-                LoadRewardedInterstitialAd();
-                onContinue?.Invoke();
-                return;
-            }
-
-            _introModal.Show(
-                _config.RewardedInterstitialCountdownSeconds,
-                onAccept: () => ShowRewardedInterstitialAdNow(onContinue),
-                onDecline: () => onContinue?.Invoke());
-#else
-            onContinue?.Invoke();
-#endif
-        }
-
-        private void ShowRewardedInterstitialAdNow(Action onContinue)
-        {
-#if SNACK_ADMOB_SDK
-            if (_rewardedInterstitialAd == null || !_rewardedInterstitialAd.CanShowAd())
-            {
-                LoadRewardedInterstitialAd();
-                onContinue?.Invoke();
-                return;
-            }
-
-            RewardedInterstitialAd adToShow = _rewardedInterstitialAd;
-            _rewardedInterstitialAd = null;
-            bool earnedReward = false;
-            bool finished = false;
-
-            SetAudioDuckForAd(true);
-            _policy.SetFullScreenAdShowing(true, DateTime.UtcNow.Ticks);
-
-            void Complete()
-            {
-                if (finished) return;
-                finished = true;
-                SetAudioDuckForAd(false);
-                long now = DateTime.UtcNow.Ticks;
-                _policy.SetFullScreenAdShowing(false, now);
-                adToShow?.Destroy();
-                LoadRewardedInterstitialAd();
-
-                if (earnedReward)
-                {
-                    _policy.GrantRewardedInterstitialAdFreeMatch(now);
-                    PersistAdFreeState();
-                    OnAdFreeStateChanged?.Invoke();
-                    UIManager.Instance?.ShowToast("Your next match will be Ad-Free!");
-                }
-
-                onContinue?.Invoke();
-            }
-
-            adToShow.OnAdFullScreenContentClosed += () => EnqueueMainThread(Complete);
-            adToShow.OnAdFullScreenContentFailed += err => EnqueueMainThread(() =>
-            {
-                Debug.LogWarning($"[AdMobManager] Rewarded Interstitial show failed: {err}");
-                Complete();
-            });
-
-            adToShow.Show(_ =>
-            {
-                earnedReward = true;
-            });
-#else
-            onContinue?.Invoke();
-#endif
-        }
-
-        private void DestroyRewardedInterstitial()
-        {
-#if SNACK_ADMOB_SDK
-            if (_rewardedInterstitialAd != null)
-            {
-                _rewardedInterstitialAd.Destroy();
-                _rewardedInterstitialAd = null;
-            }
-#endif
-        }
-
-        // --- 4. REWARDED VIDEO ---
-        private void LoadRewardedAd()
-        {
-#if SNACK_ADMOB_SDK
-            if (!_sdkInitialized || !IsCurrentPlatformAllowed()) return;
-            string unitId = ResolveUnitId(AdFormatType.Rewarded);
-            if (string.IsNullOrEmpty(unitId)) return;
-
-            DestroyRewarded();
-            RewardedAd.Load(unitId, new AdRequest(), (RewardedAd ad, LoadAdError error) => EnqueueMainThread(() =>
-            {
-                if (error != null || ad == null)
-                {
-                    Debug.LogWarning($"[SnackAds] AdMob Rewarded load failed (code={error?.GetCode()}, msg={error?.GetMessage()}).");
-                    ScheduleRetry(ref _rewardedRetryAttempt, LoadRewardedAd);
-                    return;
-                }
-                _rewardedRetryAttempt = 0;
-                _rewardedAd = ad;
-                Debug.Log($"[SnackAds] AdMob Rewarded loaded (adapter={ad.GetResponseInfo()?.GetMediationAdapterClassName() ?? "admob"}).");
-            }));
-#endif
-        }
-
-        private void DestroyRewarded()
-        {
-#if SNACK_ADMOB_SDK
-            if (_rewardedAd != null)
-            {
-                _rewardedAd.Destroy();
-                _rewardedAd = null;
-            }
-#endif
-        }
-
-        // --- 5. NATIVE ADVANCED OVERLAY (WINNER SCREEN ONLY — NEVER OVERLAPS BANNER) ---
-        private void LoadNativeOverlayAd()
-        {
-#if SNACK_ADMOB_SDK
-            if (!_sdkInitialized || !IsCurrentPlatformAllowed()) return;
-            string unitId = ResolveUnitId(AdFormatType.NativeAdvanced);
-            if (string.IsNullOrEmpty(unitId)) return;
-
-            DestroyNativeOverlay();
-            var options = new NativeAdOptions
-            {
-                AdChoicesPlacement = AdChoicesPlacement.TopRightCorner,
-                MediaAspectRatio = MediaAspectRatio.Landscape
-            };
-
-            NativeOverlayAd.Load(unitId, new AdRequest(), options, (NativeOverlayAd ad, LoadAdError error) => EnqueueMainThread(() =>
-            {
-                if (error != null || ad == null)
-                {
-                    Debug.LogWarning($"[AdMobManager] Native Overlay load failed: {error}");
-                    ScheduleRetry(ref _nativeRetryAttempt, LoadNativeOverlayAd);
-                    return;
-                }
-                _nativeRetryAttempt = 0;
-                _nativeOverlayAd = ad;
-                _nativeLoaded = true;
-                _nativeRendered = false;
-
-                if (_policy != null && _policy.CanShowNativeOverlayOnSurface(_policy.CurrentSurface, DateTime.UtcNow.Ticks))
-                {
-                    ShowNativeOverlayOnWinnerScreen();
-                }
-            }));
-#endif
-        }
-
-        private void ShowNativeOverlayOnWinnerScreen()
-        {
-#if SNACK_ADMOB_SDK
-            if (!_sdkInitialized || !IsCurrentPlatformAllowed()) return;
-            if (_nativeOverlayAd == null || !_nativeLoaded)
-            {
-                LoadNativeOverlayAd();
-                return;
-            }
-
-            if (!_nativeRendered)
-            {
-                var style = new NativeTemplateStyle
-                {
-                    TemplateId = NativeTemplateId.Small,
-                    MainBackgroundColor = SnackPalette.CreamLight,
-                    PrimaryText = new NativeTemplateTextStyle
-                    {
-                        TextColor = SnackPalette.InkBrown,
-                        BackgroundColor = SnackPalette.CreamLight,
-                        FontSize = 14,
-                        Style = NativeTemplateFontStyle.Bold
-                    },
-                    SecondaryText = new NativeTemplateTextStyle
-                    {
-                        TextColor = SnackPalette.InkBrownMuted,
-                        BackgroundColor = SnackPalette.CreamLight,
-                        FontSize = 12,
-                        Style = NativeTemplateFontStyle.Normal
-                    },
-                    TertiaryText = new NativeTemplateTextStyle
-                    {
-                        TextColor = SnackPalette.InkBrownMuted,
-                        BackgroundColor = SnackPalette.CreamLight,
-                        FontSize = 11,
-                        Style = NativeTemplateFontStyle.Normal
-                    },
-                    CallToActionText = new NativeTemplateTextStyle
-                    {
-                        TextColor = Color.white,
-                        BackgroundColor = SnackPalette.BrightGreen,
-                        FontSize = 14,
-                        Style = NativeTemplateFontStyle.Bold
-                    }
-                };
-                _nativeOverlayAd.RenderTemplate(style, AdPosition.Bottom);
-                _nativeRendered = true;
-            }
-
-            _nativeOverlayAd.Show();
-#endif
-        }
-
-        private void HideNativeOverlay()
-        {
-#if SNACK_ADMOB_SDK
-            if (_nativeOverlayAd != null && _nativeRendered)
-            {
-                _nativeOverlayAd.Hide();
-            }
-#endif
-        }
-
-        private void DestroyNativeOverlay()
-        {
-#if SNACK_ADMOB_SDK
-            if (_nativeOverlayAd != null)
-            {
-                _nativeOverlayAd.Destroy();
-                _nativeOverlayAd = null;
-            }
-            _nativeLoaded = false;
-            _nativeRendered = false;
-#endif
-        }
-
-        // --- 6. APP OPEN AD (BACKGROUND RESUME AFTER >= 4 HOURS, SKIPPED ON FIRST LAUNCH) ---
-        private void LoadAppOpenAd()
-        {
-#if SNACK_ADMOB_SDK
-            if (!_sdkInitialized || !IsCurrentPlatformAllowed()) return;
-            string unitId = ResolveUnitId(AdFormatType.AppOpen);
-            if (string.IsNullOrEmpty(unitId)) return;
-
-            DestroyAppOpen();
-            AppOpenAd.Load(unitId, new AdRequest(), (AppOpenAd ad, LoadAdError error) => EnqueueMainThread(() =>
-            {
-                if (error != null || ad == null)
-                {
-                    Debug.LogWarning($"[AdMobManager] App Open load failed: {error}");
-                    ScheduleRetry(ref _appOpenRetryAttempt, LoadAppOpenAd);
-                    return;
-                }
-                _appOpenRetryAttempt = 0;
-                _appOpenAd = ad;
-                _appOpenLoadedUtcTicks = DateTime.UtcNow.Ticks;
-            }));
-#endif
-        }
-
-#if SNACK_ADMOB_SDK
-        private void HandleAppStateChanged(AppState state)
-        {
-            EnqueueMainThread(() =>
-            {
-                if (_policy == null) return;
-                long now = DateTime.UtcNow.Ticks;
-
-                if (state == AppState.Background)
-                {
-                    _policy.RecordAppBackgrounded(now);
-                    return;
-                }
-
-                if (state == AppState.Foreground)
-                {
-                    if (_config == null || !_config.AppOpenEnabled)
-                    {
-                        return;
-                    }
-
-                    bool ready = _appOpenAd != null && _appOpenAd.CanShowAd();
-                    if (_policy.CanShowAppOpenOnForeground(now, ready, _appOpenLoadedUtcTicks))
-                    {
-                        ShowAppOpenInternal();
-                    }
-                    else if (!ready || (now - _appOpenLoadedUtcTicks) >= TimeSpan.FromHours(4).Ticks)
-                    {
-                        LoadAppOpenAd();
-                    }
-                }
-            });
-        }
-
-        private void ShowAppOpenInternal()
-        {
-            if (_appOpenAd == null || !_appOpenAd.CanShowAd())
-            {
-                LoadAppOpenAd();
-                return;
-            }
-
-            AppOpenAd adToShow = _appOpenAd;
-            _appOpenAd = null;
-            _appOpenLoadedUtcTicks = 0;
-            bool finished = false;
-
-            HideAllOverlaysImmediate();
-            SetAudioDuckForAd(true);
-            _policy.SetFullScreenAdShowing(true, DateTime.UtcNow.Ticks);
-
-            void Complete(bool wasShown)
-            {
-                if (finished) return;
-                finished = true;
-                SetAudioDuckForAd(false);
-                long now = DateTime.UtcNow.Ticks;
-                _policy.SetFullScreenAdShowing(false, now);
-                if (wasShown)
-                {
-                    _policy.RecordAppOpenShown(now);
-                }
-                adToShow?.Destroy();
-                LoadAppOpenAd();
-                RefreshSurfaceVisuals();
-            }
-
-            adToShow.OnAdFullScreenContentClosed += () => EnqueueMainThread(() => Complete(true));
-            adToShow.OnAdFullScreenContentFailed += err => EnqueueMainThread(() =>
-            {
-                Debug.LogWarning($"[AdMobManager] App Open show failed: {err}");
-                Complete(false);
-            });
-
-            adToShow.Show();
-        }
-#endif
-
-        private void DestroyAppOpen()
-        {
-#if SNACK_ADMOB_SDK
-            if (_appOpenAd != null)
-            {
-                _appOpenAd.Destroy();
-                _appOpenAd = null;
-            }
-            _appOpenLoadedUtcTicks = 0;
-#endif
-        }
-
-        private void ScheduleRetry(ref int attemptCounter, Action retryAction)
-        {
-            attemptCounter = Math.Min(attemptCounter + 1, 6);
-            float delaySeconds = Mathf.Min(60f, Mathf.Pow(2f, attemptCounter));
-            StartCoroutine(RetryAfterDelay(delaySeconds, retryAction));
-        }
-
-        private IEnumerator RetryAfterDelay(float seconds, Action retryAction)
-        {
-            yield return new WaitForSecondsRealtime(seconds);
-            retryAction?.Invoke();
+            _debugDiagLabel.text = $"QA ADS | {_latestDiagnostics}";
         }
 
         private static void SetAudioDuckForAd(bool duck)
@@ -1397,25 +870,41 @@ namespace SnackAndLadder.Monetization
             AudioManager.Instance?.SetPauseDucking(duck);
         }
 
-        private void EnqueueMainThread(Action action)
+        private static T ParseJson<T>(string json) where T : struct
         {
-            if (action != null)
+            if (string.IsNullOrWhiteSpace(json)) return default;
+            try
             {
-                _mainThreadActions.Enqueue(action);
+                return JsonUtility.FromJson<T>(json);
+            }
+            catch
+            {
+                return default;
             }
         }
 
-#if SNACK_ADMOB_SDK
-        private static MaxAdContentRating ParseContentRating(string rating)
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static AndroidJavaObject GetCurrentActivity()
         {
-            if (string.IsNullOrWhiteSpace(rating)) return MaxAdContentRating.T;
-            return rating.Trim().ToUpperInvariant() switch
+            using (var unityPlayer = new AndroidJavaClass(UnityPlayerClass))
             {
-                "G" => MaxAdContentRating.G,
-                "PG" => MaxAdContentRating.PG,
-                "MA" => MaxAdContentRating.MA,
-                _ => MaxAdContentRating.T
-            };
+                return unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
+            }
+        }
+
+        private static bool QueryBridgeBool(string methodName)
+        {
+            try
+            {
+                using (var bridge = new AndroidJavaClass(BridgeClass))
+                {
+                    return bridge.CallStatic<bool>(methodName);
+                }
+            }
+            catch
+            {
+                return false;
+            }
         }
 #endif
     }

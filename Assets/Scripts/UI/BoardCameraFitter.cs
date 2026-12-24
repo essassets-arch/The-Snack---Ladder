@@ -67,6 +67,10 @@ namespace SnackAndLadder.UI
             float aspect = GetSafeAspect();
             _lastAspect = aspect;
             _lastSafeArea = Screen.safeArea;
+
+            // Guarantee camera viewport & projection matrix match the current full display after rotation
+            _cam.rect = new Rect(0f, 0f, 1f, 1f);
+            _cam.ResetAspect();
             _cam.orthographic = true;
 
             Vector2 boardSize = boardManager != null
@@ -124,12 +128,13 @@ namespace SnackAndLadder.UI
             float normMaxY = DefaultViewportMax.y;
 
             float safeMinX = 0f, safeMaxX = 1f, safeMinY = 0f, safeMaxY = 1f;
-            if (screenWidth >= 64 && screenHeight >= 64 && safeArea.width >= 32f && safeArea.height >= 32f)
+            if (screenWidth >= 64 && screenHeight >= 64)
             {
-                safeMinX = Mathf.Clamp01(safeArea.xMin / screenWidth);
-                safeMaxX = Mathf.Clamp01(safeArea.xMax / screenWidth);
-                safeMinY = Mathf.Clamp01(safeArea.yMin / screenHeight);
-                safeMaxY = Mathf.Clamp01(safeArea.yMax / screenHeight);
+                Rect sanitizedSafe = SafeAreaFitter.SanitizeSafeArea(safeArea, screenWidth, screenHeight);
+                safeMinX = Mathf.Clamp01(sanitizedSafe.xMin / screenWidth);
+                safeMaxX = Mathf.Clamp01(sanitizedSafe.xMax / screenWidth);
+                safeMinY = Mathf.Clamp01(sanitizedSafe.yMin / screenHeight);
+                safeMaxY = Mathf.Clamp01(sanitizedSafe.yMax / screenHeight);
             }
 
             float safeW = Mathf.Max(0.45f, safeMaxX - safeMinX);

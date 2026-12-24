@@ -8,6 +8,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.Rendering;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using UnityEngine.SceneManagement;
@@ -396,7 +397,7 @@ namespace SnackAndLadder.Editor
         {
             PlayerSettings.companyName = "Emperor Smart Solutions";
             PlayerSettings.productName = SnackPalette.GameDisplayName;
-            PlayerSettings.bundleVersion = "1.1.2";
+            PlayerSettings.bundleVersion = "1.1.3";
 
             // Android configuration (IL2CPP + ARM64, Min API 26 for Firebase BoM 35.3.0 + Unity 6.6)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
@@ -404,13 +405,20 @@ namespace SnackAndLadder.Editor
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
-            PlayerSettings.Android.bundleVersionCode = 4;
+            PlayerSettings.Android.bundleVersionCode = 5;
+
+            // Use OpenGLES3 primary (with Vulkan secondary fallback and PreTransform disabled) to eliminate
+            // the Unity 6 GameActivity + Vulkan PreTransform + URP Portrait->Landscape half-blank screen bug
+            // while maintaining compatibility on Vulkan-only test devices and Play Pre-Launch emulators.
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3, GraphicsDeviceType.Vulkan });
+            PlayerSettings.vulkanEnablePreTransform = false;
 
             // iOS configuration (ready for macOS Xcode export)
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, BundleId);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.iOS.targetOSVersionString = "15.0";
-            PlayerSettings.iOS.buildNumber = "4";
+            PlayerSettings.iOS.buildNumber = "5";
 
             // Default orientation starts Portrait for Splash & Menus; Gameplay switches to Landscape cleanly
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

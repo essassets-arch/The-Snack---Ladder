@@ -64,10 +64,10 @@ namespace SnackAndLadder.Core
 
         /// <summary>
         /// Waits while the transition fade curtain is opaque until the mobile OS finishes rotating
-        /// to the target orientation AND Screen.safeArea / resolution stay stable for 2 consecutive frames.
+        /// to the target orientation AND Screen.safeArea is plausible and stable for 3 consecutive frames.
         /// Prevents Gameplay from revealing mid-rotation inside a Portrait frame or with stale cutout insets.
         /// </summary>
-        public IEnumerator WaitForOrientationAndSafeAreaSettle(bool expectLandscape, float maxWaitSeconds = 0.85f)
+        public IEnumerator WaitForOrientationAndSafeAreaSettle(bool expectLandscape, float maxWaitSeconds = 1.1f)
         {
             if (!Application.isMobilePlatform)
             {
@@ -90,12 +90,13 @@ namespace SnackAndLadder.Core
                 Rect safe = Screen.safeArea;
 
                 bool oriented = MatchesExpectedOrientation(w, h, expectLandscape);
+                bool plausibleSafe = UI.SafeAreaFitter.IsSafeAreaPlausible(safe, w, h);
                 bool unchanged = (w == prevW && h == prevH && ApproximatelyEqualRect(safe, prevSafe));
 
-                if (oriented && unchanged)
+                if (oriented && plausibleSafe && unchanged)
                 {
                     stableFrames++;
-                    if (stableFrames >= 2)
+                    if (stableFrames >= 3)
                     {
                         break;
                     }

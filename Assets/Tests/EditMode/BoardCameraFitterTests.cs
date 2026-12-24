@@ -106,6 +106,41 @@ namespace SnackAndLadder.Tests.EditMode
         }
 
         [Test]
+        public void SafeAreaFitter_RejectsStalePortraitSafeAreaInsideLandscapeFrame_AndPreventsHalfScreenCut()
+        {
+            const int landW = 2400;
+            const int landH = 1080;
+
+            // Simulate Android reporting a stale Portrait SafeArea (1080x2400) inside a Landscape (2400x1080) frame
+            var stalePortraitSafe = new Rect(0f, 0f, 1080f, 2400f);
+            Assert.IsFalse(SafeAreaFitter.IsSafeAreaPlausible(stalePortraitSafe, landW, landH));
+
+            Rect sanitized = SafeAreaFitter.SanitizeSafeArea(stalePortraitSafe, landW, landH);
+            Assert.AreEqual(new Rect(0f, 0f, landW, landH), sanitized, "Stale Portrait safeArea must fall back to full Landscape screen.");
+
+            // Confirm ComputeCameraFraming centers the board normally instead of squeezing into the left 45%
+            float aspect = (float)landW / landH;
+            BoardCameraFitter.ComputeCameraFraming(
+                BoardOuterSize, PaddingMargin, landW, landH, stalePortraitSafe,
+                BoardCameraFitter.DefaultViewportMin, BoardCameraFitter.DefaultViewportMax,
+                aspect, out float orthoStale, out Vector2 offsetStale);
+
+            BoardCameraFitter.ComputeCameraFraming(
+                BoardOuterSize, PaddingMargin, landW, landH, new Rect(0f, 0f, landW, landH),
+                BoardCameraFitter.DefaultViewportMin, BoardCameraFitter.DefaultViewportMax,
+                aspect, out float orthoFull, out Vector2 offsetFull);
+
+            Assert.AreEqual(orthoFull, orthoStale, 0.001f);
+            Assert.AreEqual(offsetFull.x, offsetStale.x, 0.001f);
+            Assert.AreEqual(offsetFull.y, offsetStale.y, 0.001f);
+
+            // Real notched Landscape SafeArea MUST still be accepted cleanly
+            var realNotchSafe = new Rect(112f, 48f, 2240f, 1032f);
+            Assert.IsTrue(SafeAreaFitter.IsSafeAreaPlausible(realNotchSafe, landW, landH));
+            Assert.AreEqual(realNotchSafe, SafeAreaFitter.SanitizeSafeArea(realNotchSafe, landW, landH));
+        }
+
+        [Test]
         public void OrientationManager_MatchesExpectedOrientation_ValidatesPortraitAndLandscape()
         {
             Assert.IsTrue(OrientationManager.MatchesExpectedOrientation(2400, 1080, expectLandscape: true));

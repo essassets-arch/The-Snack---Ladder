@@ -1,4 +1,10 @@
 <linker>
+  <assembly fullname="SnackAndLadder.Runtime" ignoreIfMissing="1">
+    <type fullname="SnackAndLadder.Monetization.AdMobManager" preserve="all" />
+    <type fullname="SnackAndLadder.Monetization.UnityAdsFallbackController" preserve="all" />
+    <type fullname="SnackAndLadder.Analytics.AnalyticsManager" preserve="all" />
+    <type fullname="SnackAndLadder.Notifications.FirebaseNotificationManager" preserve="all" />
+  </assembly>
   <assembly fullname="GoogleMobileAds.iOS" ignoreIfMissing="1">
     <namespace fullname="GoogleMobileAds" preserve="all" />
     <namespace fullname="GoogleMobileAds.iOS" preserve="all" />
@@ -8,11 +14,9 @@
     <namespace fullname="GoogleMobileAds.Android" preserve="all" />
   </assembly>
   <assembly fullname="GoogleMobileAds.Ump.Android" ignoreIfMissing="1">
-    <namespace fullname="GoogleMobileAds" preserve="all" />
     <namespace fullname="GoogleMobileAds.Ump.Android" preserve="all" />
   </assembly>
   <assembly fullname="GoogleMobileAds.Ump.iOS" ignoreIfMissing="1">
-    <namespace fullname="GoogleMobileAds" preserve="all" />
     <namespace fullname="GoogleMobileAds.Ump.iOS" preserve="all" />
   </assembly>
 </linker>
